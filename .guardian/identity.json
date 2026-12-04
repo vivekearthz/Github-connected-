@@ -1,0 +1,14 @@
+{
+  "schema": 2,
+  "repository": "vivekearthz/Github-connected-",
+  "portalKey": "githubconnected",
+  "role": "slave",
+  "master": "MARTECH",
+  "masterPortalKey": "marcomm",
+  "masterRepo": "Innovexsis/my-secret-automagic",
+  "masterHost": "https://command.innovexsis.com",
+  "masterApiBase": "https://command.innovexsis.com/api/public",
+  "patchVersion": "v105",
+  "agentVersion": 6,
+  "managedBy": "martech-master"
+}
