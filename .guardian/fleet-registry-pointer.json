@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "portalKey": "githubconnected",
+  "managedBy": "martech-master",
+  "master": "MARTECH",
+  "masterApiBase": "https://command.innovexsis.com/api/public",
+  "sharedRegistry": {
+    "github": "Innovexsis/my-secret-automagic:.lovable/fleet-registry.json",
+    "database": "guardian_sync_state:fleet_registry",
+    "mirror": "sovereign mirror guardian_sync_state:fleet_registry"
+  },
+  "readOrder": [
+    "primary",
+    "sovereign_mirror",
+    "shared_github_registry",
+    "cached_state"
+  ],
+  "refresh": {
+    "snapshot": "/api/public/portal/fleet-refresh",
+    "replicationStatus": "/api/public/portal/replication-status",
+    "converge": "/api/public/portal/fleet-refresh (signed POST)",
+    "selfHeal": "/api/public/cron/sovereign-health"
+  },
+  "contractVersion": 2
+}
