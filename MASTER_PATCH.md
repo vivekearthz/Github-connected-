@@ -1,3 +1,45 @@
+# MASTER PATCH v106 — Zero-Lovable-credit continuity + dual AMD/NVIDIA code review (TOP RULE)
+
+Owner top rule (2026-12-04), above every other rule, for every Innovexsis portal. Apply missing
+versions in order, publish once, then send the signed v106 acknowledgement and a same-host public
+republish receipt. Implementation is owner pre-approved end to end; no manual step.
+
+## 1. Runtime must not depend on Lovable credits
+Your live portal must keep working at zero Lovable credits. Each of these runs on your own
+provider credential, called directly from your server code, never through a Lovable connector
+gateway at runtime: hosting/DNS, sign-in, database and storage, payments and webhooks, email,
+WhatsApp (through Command Center's signed shared sender), OAuth connectors (Search Console,
+LinkedIn, Drive, Sheets, Zoho, Buffer, Canva, Apify...), scheduled jobs, AI and search (your
+vault provider keys with timeouts, quotas and graceful fallback), and build/deploy/rollback from
+GitHub. Lovable is used only for UI/UX and implementation edits.
+Do not bypass billing, OAuth consent or provider limits; do not migrate or cut DNS until backup
+restore, user journeys and rollback are rehearsed (Continuity Standard v2 §19 go-live gates).
+
+## 2. Weekly end-to-end independence test (inside your existing weekly audit cron)
+Every week, test each capability above end to end with a test account and record, per capability:
+route (direct | lovable | missing), testedAt, passed. Also check: no secret in client bundles,
+backup-restore rehearsal younger than 30 days, every connector call uses your own credential.
+Report the result in the signed findings contract (kind "zero_credit_independence"). Never mark
+a capability passed without a real test result.
+
+## 3. Dual-model code review before any automatic fix
+1. Benchmark the coding models of AMD and NVIDIA (>=3 samples each, independent judge).
+   Quality decides the first reviewer; speed only breaks ties within 0.25 points.
+2. Send the FULL code in scope (whole files, not excerpts) to both models.
+3. Wait for complete reports from BOTH, then run the full test suite against the proposed fixes.
+4. Only then implement automatically. Any missing, partial or failing report blocks the change
+   and is reported as a finding. Nemotron 3 Ultra is NVIDIA's coding candidate; AMD runs inside
+   the portal runtime with its own vault key.
+
+## 4. Reactivation / registration
+If your portal lost its Command Center link, re-register with a signed POST to
+https://command.innovexsis.com/api/public/portal/register (GET on the same URL returns the
+public, secret-free instructions). /config-propagation is an owner page behind sign-in, not a
+reactivation page.
+
+---
+Carried forward (apply first if missing):
+
 # MASTER PATCH v105 — Clickable product link in every campaign, no customer codes
 
 Owner top rule (2026-11-30) for every portal. Apply missing versions in order through the
