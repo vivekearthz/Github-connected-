@@ -1,3 +1,380 @@
+# Fleet Patch v107 — Independent providers and exact-candidate reviews
+
+## Topmost clarification — overrides conflicting historical guidance below
+Command Center connector setup changes this project only. Every portal owns its
+provider authorization and connections. Share guidance, non-secret metadata and
+approved non-sensitive outputs; never copy connection keys, raw vault secrets or
+owner/customer sessions. Command Center outages do not prove portal outages.
+The authorized central WhatsApp sender remains a signed service, not a shared
+provider credential. Do not switch portals to direct WhatsApp sending.
+Gateway-backed connectors continue through their authorized gateway; a portal must
+not treat a gateway connection key as a provider key. Direct-provider independence
+requires a separately authorized direct credential and proven migration. Hosting,
+connectors and provider billing/terms remain explicit external dependencies.
+
+## Safe recovery contract
+- Authentication OTP templates use exactly one body code AND the required URL-button
+  code through the existing sendAuthTemplate helper. Never replay interrupted or
+  accepted sends. Live Meta approval remains mandatory; no promotion as Utility.
+- Zoho Lead/Deal readback checks BOTH local credentials before making a request;
+  missing configuration is blocked explicitly, never sent as an empty header.
+- Google trends compare the same target/property across rolling seven-day windows,
+  dedupe same-date rows and mark missing coverage unknown, not zero decline.
+- Listings retain consent, advertiser masking, verified media/category support,
+  advertiser Sheet sync and same-portal live reference proof before counting published.
+- Buffer and financial-services media use each portal's own authorized connection or
+  explicitly signed shared service. Approved, relevant Drive assets may be reused;
+  no approval or provider access is invented and no paid rendering is automatic.
+
+## Additive implementation modules — portal-owned
+Adapt these modules without replacing custom portal code. Wire automatic fix
+executors to implementationGate BEFORE operational writes; no executor/evidence =
+unsupported/unverified, not adopted. Originator produces the actual candidate and
+the other independently reviews that SAME content. Full-suite evidence binds to
+its exact hash/commit. Reviewing old source and coding afterwards fails the gate.
+Each eligible provider needs a fresh benchmark (minimum three samples); small samples
+are not a universal ranking. AMD production restrictions are not overridden.
+
+```typescript
+// src/lib/zero-credit-continuity-policy.ts
+// Zero-credit business continuity + dual-model code review policy (owner top rule, 2026-12-04).
+// Source: Innovexis Zero-Credit Business Continuity Standard v2/v3 (uploaded 2026-12-04).
+// Client-safe: constants and pure checks only, no secrets.
+
+export const ZERO_CREDIT_POLICY_VERSION = "zc-1" as const;
+
+/** Runtime capabilities that must keep working at zero Lovable credits (standard §0 and §30). */
+export const ZERO_CREDIT_CAPABILITIES = [
+  "hosting_dns",
+  "auth",
+  "database_storage",
+  "payments_webhooks",
+  "email",
+  "whatsapp",
+  "oauth_connectors",
+  "scheduled_jobs",
+  "ai_search",
+  "build_deploy_rollback",
+] as const;
+export type ZeroCreditCapability = (typeof ZERO_CREDIT_CAPABILITIES)[number];
+
+export type CapabilityEvidence = {
+  capability: ZeroCreditCapability;
+  /** "direct" = provider-owned credential called directly; "lovable" = depends on Lovable runtime. */
+  route: "direct" | "lovable" | "missing";
+  /** Last end-to-end test proof (ISO time) — required, never assumed. */
+  testedAt?: string | null;
+  passed?: boolean;
+};
+
+export type IndependenceVerdict = {
+  independent: boolean;
+  failing: ZeroCreditCapability[];
+  untested: ZeroCreditCapability[];
+};
+
+const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
+
+/** A portal is independent only when every capability is direct, passed, and tested within 8 days. */
+export function evaluateZeroCreditIndependence(
+  evidence: CapabilityEvidence[],
+  now: Date = new Date(),
+): IndependenceVerdict {
+  const failing: ZeroCreditCapability[] = [];
+  const untested: ZeroCreditCapability[] = [];
+  for (const cap of ZERO_CREDIT_CAPABILITIES) {
+    const row = evidence.find((e) => e.capability === cap);
+    if (!row || row.route !== "direct") {
+      failing.push(cap);
+      continue;
+    }
+    const t = row.testedAt ? Date.parse(row.testedAt) : NaN;
+    if (!Number.isFinite(t) || t > now.getTime() || now.getTime() - t > WEEK_MS + 24 * 60 * 60 * 1000) untested.push(cap);
+    else if (row.passed !== true) failing.push(cap);
+  }
+  return { independent: failing.length === 0 && untested.length === 0, failing, untested };
+}
+
+// ---------------------------------------------------------------------------
+// Dual-model (AMD + NVIDIA) code review
+// ---------------------------------------------------------------------------
+
+export type ReviewProvider = "amd" | "nvidia";
+
+export type CodingBenchmark = {
+  provider: ReviewProvider;
+  model: string;
+  /** Quality score 0–10 from the independent judge, averaged over several samples. */
+  quality: number;
+  samples: number;
+  medianLatencyMs: number;
+  healthy: boolean;
+};
+
+/** Minimum samples per provider before a ranking may decide the first reviewer. */
+export const MIN_BENCHMARK_SAMPLES = 3;
+
+export type ReviewOrder =
+  | { ok: true; first: CodingBenchmark; second: CodingBenchmark }
+  | { ok: false; reason: string };
+
+/**
+ * Pick the first reviewer (sender) and the cross-validator from a fresh coding benchmark.
+ * Quality decides; latency only breaks near-ties (within 0.25), so one slow reply cannot demote a model.
+ */
+export function pickReviewOrder(benchmarks: CodingBenchmark[]): ReviewOrder {
+  const best = (p: ReviewProvider) =>
+    benchmarks
+      .filter((b) => b.provider === p && b.healthy && b.samples >= MIN_BENCHMARK_SAMPLES && Number.isInteger(b.samples) && Number.isFinite(b.quality) && b.quality >= 0 && b.quality <= 10 && Number.isFinite(b.medianLatencyMs) && b.medianLatencyMs >= 0 && b.model.trim().length > 0)
+      .sort((a, b) => b.quality - a.quality || a.medianLatencyMs - b.medianLatencyMs)[0];
+  const amd = best("amd");
+  const nvidia = best("nvidia");
+  if (!amd || !nvidia) {
+    return { ok: false, reason: `benchmark incomplete: need a healthy ${MIN_BENCHMARK_SAMPLES}-sample result from both AMD and NVIDIA` };
+  }
+  const diff = amd.quality - nvidia.quality;
+  const amdFirst = Math.abs(diff) <= 0.25 ? amd.medianLatencyMs < nvidia.medianLatencyMs : diff > 0;
+  return amdFirst ? { ok: true, first: amd, second: nvidia } : { ok: true, first: nvidia, second: amd };
+}
+
+export type ReviewReport = {
+  provider: ReviewProvider;
+  model: string;
+  /** Files the model actually received in full (not excerpts). */
+  filesReviewed: string[];
+  /** Did the full test suite run against this report's fixes? */
+  fullTestSuitePassed: boolean;
+  complete: boolean;
+  role?: "originator" | "reviewer";
+  candidateCommit?: string;
+  testedCommit?: string;
+  approved?: boolean;
+};
+
+export type ImplementationGate = { allowed: true } | { allowed: false; reasons: string[] };
+
+/**
+ * Implementation is pre-approved by the owner, but only after BOTH providers returned a complete
+ * full-coverage report and the full test suite passed for each. Partial reviews never unlock it.
+ */
+export function implementationGate(scope: string[], reports: ReviewReport[]): ImplementationGate {
+  const reasons: string[] = [];
+  if (scope.length === 0 || scope.some(path => !path.trim())) reasons.push("review scope is empty");
+  const originator = reports.find(report => report.role === "originator");
+  const reviewer = reports.find(report => report.role === "reviewer");
+  if (!originator || !reviewer || originator.provider === reviewer.provider) reasons.push("independent originator and reviewer required");
+  const candidate = originator?.candidateCommit;
+  if (!candidate?.trim() || reviewer?.candidateCommit !== candidate) reasons.push("reports must bind to the same candidate commit");
+  for (const p of ["amd", "nvidia"] as const) {
+    const r = reports.find((x) => x.provider === p);
+    if (!r) {
+      reasons.push(`${p}: no report received`);
+      continue;
+    }
+    if (!r.approved) reasons.push(`${p}: candidate not approved`);
+    if (!r.candidateCommit || r.testedCommit !== r.candidateCommit) reasons.push(`${p}: full tests must bind to candidate commit`);
+    if (!r.complete) reasons.push(`${p}: report incomplete`);
+    const missing = scope.filter((f) => !r.filesReviewed.includes(f));
+    if (missing.length) reasons.push(`${p}: ${missing.length} file(s) not reviewed in full`);
+    if (!r.fullTestSuitePassed) reasons.push(`${p}: full test suite not passed`);
+  }
+  return reasons.length ? { allowed: false, reasons } : { allowed: true };
+}
+
+/** Weekly end-to-end checks every portal runs inside its existing weekly audit cron. */
+export const WEEKLY_ZERO_CREDIT_CHECKS = [
+  "Every capability in ZERO_CREDIT_CAPABILITIES is exercised end to end with a real or test account",
+  "Every connector call uses the portal's own provider credential directly (no Lovable connector gateway at runtime)",
+  "AI and search use provider keys from the vault with bounded timeouts, quotas and graceful degradation",
+  "Build, deploy and rollback succeed from GitHub without Lovable chat",
+  "Backup restore rehearsal evidence is newer than 30 days",
+  "No secret appears in client bundles (VITE_* contains only publishable values)",
+  "Dual AMD + NVIDIA full-code review ran; fixes applied only after both complete reports and full test pass",
+] as const;
+
+```
+```typescript
+// src/lib/zero-credit-continuity-policy.test.ts
+import { describe, expect, it } from "vitest";
+import {
+  ZERO_CREDIT_CAPABILITIES,
+  evaluateZeroCreditIndependence,
+  implementationGate,
+  pickReviewOrder,
+  type CodingBenchmark,
+} from "./zero-credit-continuity-policy";
+
+const now = new Date("2026-12-04T00:00:00Z");
+const fresh = "2026-12-01T00:00:00Z";
+
+describe("zero-credit independence", () => {
+  it("passes only when every capability is direct, passed and recently tested", () => {
+    const all = ZERO_CREDIT_CAPABILITIES.map((c) => ({ capability: c, route: "direct" as const, testedAt: fresh, passed: true }));
+    expect(evaluateZeroCreditIndependence(all, now).independent).toBe(true);
+  });
+  it("fails a capability still routed through Lovable", () => {
+    const rows = ZERO_CREDIT_CAPABILITIES.map((c) => ({ capability: c, route: c === "email" ? ("lovable" as const) : ("direct" as const), testedAt: fresh, passed: true }));
+    expect(evaluateZeroCreditIndependence(rows, now).failing).toEqual(["email"]);
+  });
+  it("flags stale tests as untested", () => {
+    const rows = ZERO_CREDIT_CAPABILITIES.map((c) => ({ capability: c, route: "direct" as const, testedAt: "2026-11-01T00:00:00Z", passed: true }));
+    expect(evaluateZeroCreditIndependence(rows, now).untested.length).toBe(ZERO_CREDIT_CAPABILITIES.length);
+  });
+});
+
+const b = (provider: "amd" | "nvidia", quality: number, latency: number, samples = 3): CodingBenchmark => ({ provider, model: provider, quality, samples, medianLatencyMs: latency, healthy: true });
+
+describe("review order", () => {
+  it("puts the higher-quality model first even when slower", () => {
+    const r = pickReviewOrder([b("amd", 9.6, 9000), b("nvidia", 9.0, 900)]);
+    expect(r.ok && r.first.provider).toBe("amd");
+  });
+  it("uses latency only for near-ties", () => {
+    const r = pickReviewOrder([b("amd", 9.5, 9000), b("nvidia", 9.4, 900)]);
+    expect(r.ok && r.first.provider).toBe("nvidia");
+  });
+  it("refuses to decide on a one-sample benchmark", () => {
+    expect(pickReviewOrder([b("amd", 9.9, 1, 1), b("nvidia", 9, 1)]).ok).toBe(false);
+  });
+});
+
+describe("implementation gate", () => {
+  const scope = ["a.ts", "b.ts"];
+  const full = (provider: "amd" | "nvidia") => ({ provider, model: provider, filesReviewed: scope, fullTestSuitePassed: true, complete: true, role: provider === "amd" ? "originator" as const : "reviewer" as const, candidateCommit: "candidate-1", testedCommit: "candidate-1", approved: true });
+  it("allows only after both complete full reports", () => {
+    expect(implementationGate(scope, [full("amd"), full("nvidia")]).allowed).toBe(true);
+  });
+  it("blocks when one provider has not reported", () => {
+    expect(implementationGate(scope, [full("nvidia")]).allowed).toBe(false);
+  });
+  it("blocks a different reviewed or tested candidate", () => {
+    expect(implementationGate(scope, [full("amd"), { ...full("nvidia"), candidateCommit: "candidate-2" }]).allowed).toBe(false);
+    expect(implementationGate(scope, [full("amd"), { ...full("nvidia"), testedCommit: "old" }]).allowed).toBe(false);
+  });
+  it("blocks partial-file reviews", () => {
+    expect(implementationGate(scope, [full("amd"), { ...full("nvidia"), filesReviewed: ["a.ts"] }]).allowed).toBe(false);
+  });
+});
+
+```
+```typescript
+// src/lib/portal-connection-boundary.ts
+/** Secret-free boundary: local links never authorize a different portal. */
+export const PORTAL_CONNECTION_BOUNDARY = {
+  commandCenterLinkConnectsPortals: false,
+  portalOwnsProviderAuthorization: true,
+  shareCredentialValues: false,
+  customerAccountsUseOwnerCredentials: false,
+  sharedData: ["guidance", "non_secret_metadata", "approved_non_sensitive_resources"],
+  centralWhatsApp: "signed_service_not_shared_credentials",
+} as const;
+
+```
+```typescript
+// src/lib/portal-connection-boundary.test.ts
+import { describe, it, expect } from "vitest";
+import { PORTAL_CONNECTION_BOUNDARY as boundary } from "./portal-connection-boundary";
+describe("independent portal providers", () => {
+  it("never treats Command Center linking as portal authorization", () => { expect(boundary.commandCenterLinkConnectsPortals).toBe(false); expect(boundary.portalOwnsProviderAuthorization).toBe(true); });
+  it("never shares credential values or owner accounts with customers", () => { expect(boundary.shareCredentialValues).toBe(false); expect(boundary.customerAccountsUseOwnerCredentials).toBe(false); });
+});
+
+```
+
+## Weekly verification and adoption
+Reuse the existing weekly audit (Monday 02:30 IST); never duplicate schedules.
+Each portal tests applicable login/consent, services, own-provider reads, search,
+email/WhatsApp callbacks, media/listing live URLs, payment reconciliation, backup/
+isolated restore and tenant isolation with test accounts. Test no-Lovable-AI runtime
+and report unsupported/unverified honestly. Provider permissions, AMD terms,
+billing and hosting/connector availability remain explicit gates. No live test posts,
+customer OTP entry, blind retries, privacy weakening or production restore.
+Report through existing signed heartbeat/command-ack/patch-verify paths to
+https://command.innovexsis.com with exact version, candidate hash, both reports,
+full-suite results, capability status and same-host live publication proof.
+Use one daily consolidated release; monitor-only/independent portals are not overwritten.
+
+## Secret-free structured boundary and priority
+{
+  "commandCenterLinkConnectsPortals": false,
+  "portalOwnsProviderAuthorization": true,
+  "shareCredentialValues": false,
+  "customerAccountsUseOwnerCredentials": false,
+  "sharedData": [
+    "guidance",
+    "non_secret_metadata",
+    "approved_non_sensitive_resources"
+  ],
+  "centralWhatsApp": "signed_service_not_shared_credentials"
+}
+{
+  "version": 8,
+  "rules": [
+    {
+      "key": "lovable_credit_optimization",
+      "rule": "TOPMOST zero-credit runtime and exact-candidate AMD/NVIDIA originator/reviewer approval with full-suite evidence before automatic safe fixes. TOP RULE before every task. Before starting any task, choose the cheapest safe path: reuse existing code/data/connections/media, prefer deterministic checks and external benchmarked specialists, batch evidence-backed changes, and avoid duplicate scans or schedules. Lovable handles UI/UX, final implementation and verified fixes. Enforce server-side admin and atomic usage limits plus workspace/member/project caps and alerts. Never trade away security, consent, tenant isolation, provider terms, accepted delivery or test coverage. Run the bounded waste optimizer inside the existing three-day job and report measured savings separately. Applies to this portal and every portal per the signed lovableCreditPolicy."
+    },
+    {
+      "key": "independent_portal_provider_connections",
+      "rule": "Command Center connections are LOCAL ONLY and neither connect nor disconnect other portals. Share relevant non-secret metadata, guidance and approved non-sensitive resources, never credential values. Each portal owns and authorizes its provider connections, with customers isolated from owner accounts. Keep the explicitly authorized central WhatsApp sender as a signed service, not shared credentials; do not replace it with direct portal sends. A missing Command Center connection does not prove a portal outage, and a working connection does not prove portal readiness."
+    },
+    {
+      "key": "portfolio_whatsapp_short_contact",
+      "rule": "Every Innovexsis communication uses https://walink.me/39obmh and its scan-verified QR wherever the medium supports it. Social captions and creatives never print the owner number or phone-bearing URLs. Keep a separate direct product/portal CTA. Respect platform contact restrictions and approved WhatsApp template wording; never add promotions to Utility templates."
+    },
+    {
+      "key": "ordered_patch_catchup",
+      "rule": "Read the last actually adopted version, fetch patch?from=vNN, inspect and apply every missed version in ascending order, then test and republish once. Signed receipts record completed versions; queued/dispatched instructions and a latest-version label never prove installation or live publication."
+    },
+    {
+      "key": "push_confirm_republish",
+      "rule": "Apply every Command Center update immediately, confirm the exact version, republish and prove it is live on the public site; without proof it is not done."
+    },
+    {
+      "key": "specialist_ai_first_lovable_ui",
+      "rule": "Route research, search, analysis, SEO and coding to the strongest connected specialist provider per segment (health-checked every three days and re-ranked every Monday by an automated benchmark with sample jobs and two independent judges, never permanently hardcoded; a failed judge is unjudged, never a 0 score; fallback order NVIDIA first for research/analysis/SEO/coding, OpenRouter free first for search/writing, Gemini last while overloaded; Canva first for images then Cloudflare FLUX, billed Google, Pollinations, paid last; Canva only for video ~15s hard max 50s; free-first), pull results back automatically, and use Lovable only for UI/UX and final implementation to minimise Lovable credits. Fully automated: classify, send, pull back and use results with no human step (signed aiSegmentPolicy)."
+    },
+    {
+      "key": "never_delete_key_vault_readback",
+      "rule": "Never delete a key to free space: move a numbered pool key to the encrypted vault, read back and match, then remove only that runtime copy."
+    },
+    {
+      "key": "owner_rules_permanent",
+      "rule": "Every owner rule is permanent: save it the same turn, reuse it forever, never re-ask."
+    },
+    {
+      "key": "vault_and_second_accounts",
+      "rule": "Extra keys go to the encrypted vault (no count limit); second connector slots keep their exact owner email and are flagged when missing."
+    },
+    {
+      "key": "command_center_control",
+      "rule": "Command Center may push to this portal; FLEET_MONITOR_ONLY=true pauses pushes while audits and reports continue."
+    },
+    {
+      "key": "admin_customer_separation",
+      "rule": "Command Center data and owner connectors are admin-only; customers never need provider-data connections to register, use services or pay."
+    },
+    {
+      "key": "official_email_and_unique_seo",
+      "rule": "The only mailbox is director@innovexsis.com; every host emits its own title, description and canonical."
+    },
+    {
+      "key": "free_first_ai_cost",
+      "rule": "Free AI providers first; paid fallback is opt-in; retired models need a fresh successful probe before reuse."
+    },
+    {
+      "key": "honesty_consent_media_isolation",
+      "rule": "No fabricated reviews, delivery or proof; consent-only messaging; Canva-first media; tenant isolation."
+    },
+    {
+      "key": "external_audit_first_recurrence_prevention",
+      "rule": "Use authorised read-only external auditors for suitable daily/weekly scanning with existing connections and free allowances first; Lovable applies only safe fixes after evidence validation. Never delegate credentials, private data, consent, payments, publishing or operational writes. Group challenges by market, portal and root cause, ship one regression-tested safeguard fleet-wide, and require signed adoption plus live proof before calling it fixed."
+    }
+  ],
+  "insertNewRulesByImportance": true
+}
+
+## Carried forward from v106 — conflicting historical guidance yields above
 # MASTER PATCH v106 — Zero-Lovable-credit continuity + dual AMD/NVIDIA code review (TOP RULE)
 
 Owner top rule (2026-12-04), above every other rule, for every Innovexsis portal. Apply missing
@@ -973,7 +1350,8 @@ export function ReconnectAllLauncher({ forceOpen = false }: { forceOpen?: boolea
           <div className="flex items-start gap-3">
             <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-chart-4" />
             <div className="min-w-0 flex-1">
-              <p className="text-sm font-semibold">{missing.length} owner connector{missing.length === 1 ? "" : "s"} need attention</p>
+              <p className="text-sm font-semibold">{missing.length} Command Center connection{missing.length === 1 ? "" : "s"} need attention</p>
+              <p className="mt-1 text-xs text-muted-foreground">Command Center only. Other portals retain their own provider connections.</p>
               <Button size="sm" onClick={() => setOpen(true)} className="mt-2">
                 <Zap className="h-3.5 w-3.5" />Review setup
               </Button>
@@ -1001,7 +1379,7 @@ function ReconnectModal({ missing, onClose }: { missing: MissingOwnerConnectorSl
           <button onClick={onClose} className="text-muted-foreground hover:text-foreground" aria-label="Close connector recovery"><X className="h-4 w-4" /></button>
         </header>
         <div className="space-y-4 px-5 py-4">
-          <p className="text-sm text-muted-foreground">This workspace is missing owner connections or live identity proof. Existing authorized connections are restored automatically where permitted; provider consent appears only when Google, LinkedIn, or another provider requires it.</p>
+          <p className="text-sm text-muted-foreground">Command Center is missing owner connections or live identity proof. This setup does not connect or disconnect other portals. Each portal keeps its own provider authorization; only non-secret guidance, metadata and approved resources are shared. Provider consent is never bypassed.</p>
           <button onClick={launch} className="inline-flex w-full items-center justify-center gap-2 rounded-md bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground">
             <ExternalLink className="h-4 w-4" />{launched ? "Reopen connections" : "Open connections"}
           </button>
