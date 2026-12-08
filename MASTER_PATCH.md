@@ -1,3 +1,374 @@
+# Fleet Patch v108 — Urgent: first-degree LinkedIn, exact product links, no text-only ads, AMD standby reviewer
+
+## Urgent owner rules (2026-12-07) — apply in every portal that has the matching feature
+1. LinkedIn private messages go ONLY to people proven to be current 1st-degree
+   connections of the SAME account: listed in that account's own Connections export
+   from the last 45 days. Unknown, 2nd, 3rd, revoked or opted-out people are never
+   shown, drafted, exported or recorded as sent. Max 25 per account per day.
+   Never infer degree from a name or profile URL. See isVerifiedFirstDegree below.
+2. Every campaign caption carries the EXACT advertised product/service URL. Another
+   page on the same site (homepage, /about) does not count. See hasCtaLink below.
+   Apply at the FINAL publisher, including LinkedIn, Buffer and native adapters.
+3. Image-capable posts never publish text-only. Order: shared Drive / saved approved
+   images -> existing attachment -> real page screenshot -> free/approved generator.
+   If none is reachable, HOLD and retry every 30 minutes (max 4), then park as failed
+   for review. Native LinkedIn must also read the first https item of mediaUrls.
+4. Code review gate: best-ranked AMD/NVIDIA model originates, the other reviews the
+   SAME candidate hash, full test suite must pass. If AMD fails 3 bounded attempts
+   (5xx/timeout), an independent different-family standby (Groq GPT-OSS) takes the
+   AMD seat — never the same provider as the originator.
+
+Portal-owned adaptation only: do not overwrite custom code; adapt to your schema.
+Use your OWN provider connections; Command Center connections never carry over.
+Report adoption through the signed patch-verify ack with same-host live proof.
+Receipt is not installation; no proof = not adopted.
+
+```typescript
+// src/lib/growth-brand/rules.ts (isVerifiedFirstDegree at the end)
+import { unzipSync, strFromU8 } from "fflate";
+// Pure rules for Growth & Brand relationship drafts. Drafts only — never sent automatically.
+export type Segment = "senior" | "mid" | "alumni" | "friend" | "connection";
+
+const SENIOR = /\b(ceo|cto|cfo|coo|cxo|chief|founder|co-?founder|president|vp|vice president|director|head of|partner|md|managing director|owner)\b/i;
+const MID = /\b(manager|lead|principal|senior|sr\.?|architect|consultant|specialist|supervisor)\b/i;
+
+export function classifySegment(title: string | null | undefined, commonGround?: string | null): Segment {
+  const t = title ?? "";
+  if (SENIOR.test(t)) return "senior";
+  if (/college|alumni|university|iim|iit|school|batch/i.test(commonGround ?? "")) return "alumni";
+  if (MID.test(t)) return "mid";
+  if (/friend|family|neighbo/i.test(commonGround ?? "")) return "friend";
+  return "connection";
+}
+
+/** Weekly follow-ups for six months: one message per week, 26 in total. */
+export const TOTAL_TOUCHES = 26;
+export const WEEK_MS = 7 * 86400000;
+/** Without any reply we go silent after this many messages. */
+export const MAX_UNANSWERED = 2;
+export const LINKEDIN_ACCOUNTS = ["vivekimtg", "dipikalucknow"] as const;
+export type LinkedinAccount = (typeof LINKEDIN_ACCOUNTS)[number];
+
+export function nextTouchDue(c: { touches: number; replied: boolean; opted_out: boolean; last_touch_at?: string | null }, now = new Date()): boolean {
+  if (c.opted_out) return false;
+  if (c.touches >= TOTAL_TOUCHES) return false;
+  if (!c.replied && c.touches >= MAX_UNANSWERED) return false;
+  if (c.touches === 0 || !c.last_touch_at) return true;
+  return now.getTime() - new Date(c.last_touch_at).getTime() >= WEEK_MS;
+}
+
+/** Message stage for a touch: first hello, rapport, value, then gentle business/portal/hiring mention. */
+export function stageFor(touch: number): "first" | "rapport" | "value" | "agenda" {
+  if (touch <= 1) return "first";
+  if (touch <= 3) return "rapport";
+  if (touch <= 8) return "value";
+  return "agenda";
+}
+
+/** Saved-message key. Follow-ups rotate 3 variants so back-to-back weeks never repeat, and never reuse the first message. */
+export function scenarioKey(segment: string, purpose: string, touch: number): string {
+  const stage = stageFor(touch);
+  const variant = stage === "first" ? 0 : (touch - 2) % 3;
+  return `${segment}|${purpose}|${stage}|v${variant}`;
+}
+
+export function fillTemplate(body: string, c: { full_name: string; company?: string | null; common_ground?: string | null }): string {
+  const first = c.full_name.split(/\s+/)[0] ?? c.full_name;
+  return body.replaceAll("{first_name}", first).replaceAll("{company}", c.company || "your team").replaceAll("{common_ground}", c.common_ground || "").replace(/\s+([,.!?])/g, "$1").trim();
+}
+
+export function parseConnectionsCsv(text: string): Array<{ full_name: string; company: string | null; title: string | null; profile_url: string | null }> {
+  const lines = text.replace(/\r/g, "").split("\n");
+  const hi = lines.findIndex((l) => /first name/i.test(l));
+  if (hi < 0) return [];
+  const split = (l: string) => (l.match(/("([^"]|"")*"|[^,]*)(,|$)/g) ?? []).map((c) => c.replace(/,$/, "").replace(/^"|"$/g, "").replace(/""/g, '"').trim());
+  const h = split(lines[hi]).map((x) => x.toLowerCase());
+  const ix = (n: string) => h.indexOf(n);
+  return lines.slice(hi + 1).filter(Boolean).map(split).map((r) => ({
+    full_name: `${r[ix("first name")] ?? ""} ${r[ix("last name")] ?? ""}`.trim(),
+    company: r[ix("company")] || null, title: r[ix("position")] || null, profile_url: r[ix("url")] || null,
+  })).filter((r) => r.full_name);
+}
+
+/** Pulls Connections.csv out of a LinkedIn data-export ZIP (also nested ZIPs). */
+export function connectionsFromZip(bytes: Uint8Array, depth = 0): string | null {
+  const files = unzipSync(bytes);
+  const hit = Object.keys(files).find((n) => /(^|\/)connections\.csv$/i.test(n));
+  if (hit) return strFromU8(files[hit]);
+  if (depth < 2) for (const n of Object.keys(files)) if (/\.zip$/i.test(n)) { const c = connectionsFromZip(files[n], depth + 1); if (c) return c; }
+  return null;
+}
+
+/** A LinkedIn export older than this no longer proves a current 1st-degree connection. */
+export const FIRST_DEGREE_MAX_AGE_DAYS = 45;
+
+/** Only people listed in a recent Connections export of the SAME account may be messaged. Unknown = not eligible. */
+type DegreeEvidence = { first_degree_verified_at?: string | null; lead_status?: string | null; opted_out?: boolean | null; profile_url?: string | null };
+export function isVerifiedFirstDegree(input: DegreeEvidence | DegreeEvidence[] | null | undefined, now = new Date()): boolean {
+  // Embedded joins can arrive as an object or a one-item array; anything else proves nothing.
+  const c = Array.isArray(input) ? (input.length === 1 ? input[0] : undefined) : input;
+  if (!c) return false;
+  if (!c.first_degree_verified_at || !c.profile_url || c.opted_out || c.lead_status === "not_connected") return false;
+  const at = new Date(c.first_degree_verified_at).getTime();
+  return Number.isFinite(at) && now.getTime() - at <= FIRST_DEGREE_MAX_AGE_DAYS * 86400000;
+}
+
+```
+```typescript
+// src/lib/campaign-cta.ts
+// Every campaign names ONE product/service and carries its direct, clickable
+// link with a one-line description (owner rule 2026-11-30). Pure helpers, used
+// by every publisher (native, Buffer, email) as the final gate.
+import { PORTAL_APP_BRANDS } from "./portal-app-brands";
+import { PRODUCTS } from "./products";
+import { SITE_DOMAIN } from "./site";
+
+export interface CampaignCta {
+  name: string;
+  description: string;
+  url: string;
+  installUrl?: string;
+}
+
+const UMBRELLA: CampaignCta = {
+  name: "Innovexsis",
+  description: "Explore Innovexsis products and services",
+  url: "https://www.innovexsis.com",
+};
+
+function https(u: string | null | undefined): string | null {
+  if (!u) return null;
+  try { const x = new URL(u.trim()); return x.protocol === "https:" ? x.toString() : null; } catch { return null; }
+}
+
+function hostOf(u: string): string {
+  try { return new URL(u).hostname.replace(/^www\./, "").toLowerCase(); } catch { return ""; }
+}
+
+const words = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+
+function catalogue(): (CampaignCta & { match: string[] })[] {
+  const portals = PORTAL_APP_BRANDS.map((b) => ({
+    name: b.shortName,
+    description: b.appName.includes("—") ? b.appName.split("—").slice(1).join("—").trim() : `Open the ${b.shortName} app`,
+    url: b.siteUrl,
+    installUrl: b.installUrl,
+    match: [b.shortName, b.appName.split("—")[0] ?? "", ...b.aliases].map(words).filter((m) => m.length >= 4),
+  }));
+  const products = PRODUCTS.filter((p) => p.key !== "innovexsis").map((p) => ({
+    name: p.name,
+    description: p.tagline.split(/(?<=[.!?—])\s/)[0]!.replace(/[—\s]+$/, "").slice(0, 140),
+    url: `https://${SITE_DOMAIN}/products/${p.key}`,
+    match: [p.name, p.key].map(words).filter((m) => m.length >= 4),
+  }));
+  return [...portals, ...products];
+}
+
+/** Resolve the product the campaign is about: explicit link first, then the product named in the copy. */
+export function resolveCampaignCta(copy: string, ctaUrl?: string | null): CampaignCta {
+  const cat = catalogue();
+  const explicit = https(ctaUrl);
+  if (explicit) {
+    const h = hostOf(explicit);
+    const known = cat.find((c) => hostOf(c.url) === h && (c.installUrl || explicit.startsWith(c.url)));
+    return known ? { ...known, url: explicit } : { ...UMBRELLA, name: "this service", description: "See the details and get started", url: explicit };
+  }
+  const text = ` ${words(copy)} `;
+  const hit = cat.find((c) => c.match.some((m) => text.includes(` ${m} `)));
+  return hit ? { name: hit.name, description: hit.description, url: hit.url, installUrl: hit.installUrl } : UMBRELLA;
+}
+
+/** True when the copy already contains a link to the CTA's host. */
+export function hasCtaLink(text: string, url: string): boolean {
+  const h = hostOf(url);
+  const p = pathOf(url);
+  // The exact advertised page must be present: another page on the same host does not count.
+  return (text.match(/https?:\/\/[^\s)]+/gi) ?? []).some((u) => hostOf(u) === h && (pathOf(u) === p || p === "/"));
+}
+
+function pathOf(u: string): string {
+  try { return (new URL(u.replace(/[.,!?;:]+$/, "")).pathname.replace(/\/+$/, "") || "/").toLowerCase(); } catch { return ""; }
+}
+
+/** Append "👉 <name>: <description>\n🔗 <url>" (plus app install link) when the copy lacks the product link. */
+export function ensureProductCta(text: string, ctaUrl?: string | null): string {
+  const cta = resolveCampaignCta(text, ctaUrl);
+  if (hasCtaLink(text, cta.url)) return text;
+  const lines = [`👉 ${cta.name}: ${cta.description}`, `🔗 Open now: ${cta.url}`];
+  if (cta.installUrl && cta.installUrl !== cta.url) lines.push(`📲 Install the app: ${cta.installUrl}`);
+  return `${text.trimEnd()}\n\n${lines.join("\n")}`;
+}
+
+```
+```typescript
+// src/lib/zero-credit-continuity-policy.ts
+// Zero-credit business continuity + dual-model code review policy (owner top rule, 2026-12-04).
+// Source: Innovexis Zero-Credit Business Continuity Standard v2/v3 (uploaded 2026-12-04).
+// Client-safe: constants and pure checks only, no secrets.
+
+export const ZERO_CREDIT_POLICY_VERSION = "zc-1" as const;
+
+/** Runtime capabilities that must keep working at zero Lovable credits (standard §0 and §30). */
+export const ZERO_CREDIT_CAPABILITIES = [
+  "hosting_dns",
+  "auth",
+  "database_storage",
+  "payments_webhooks",
+  "email",
+  "whatsapp",
+  "oauth_connectors",
+  "scheduled_jobs",
+  "ai_search",
+  "build_deploy_rollback",
+] as const;
+export type ZeroCreditCapability = (typeof ZERO_CREDIT_CAPABILITIES)[number];
+
+export type CapabilityEvidence = {
+  capability: ZeroCreditCapability;
+  /** "direct" = provider-owned credential called directly; "lovable" = depends on Lovable runtime. */
+  route: "direct" | "lovable" | "missing";
+  /** Last end-to-end test proof (ISO time) — required, never assumed. */
+  testedAt?: string | null;
+  passed?: boolean;
+};
+
+export type IndependenceVerdict = {
+  independent: boolean;
+  failing: ZeroCreditCapability[];
+  untested: ZeroCreditCapability[];
+};
+
+const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
+
+/** A portal is independent only when every capability is direct, passed, and tested within 8 days. */
+export function evaluateZeroCreditIndependence(
+  evidence: CapabilityEvidence[],
+  now: Date = new Date(),
+): IndependenceVerdict {
+  const failing: ZeroCreditCapability[] = [];
+  const untested: ZeroCreditCapability[] = [];
+  for (const cap of ZERO_CREDIT_CAPABILITIES) {
+    const row = evidence.find((e) => e.capability === cap);
+    if (!row || row.route !== "direct") {
+      failing.push(cap);
+      continue;
+    }
+    const t = row.testedAt ? Date.parse(row.testedAt) : NaN;
+    if (!Number.isFinite(t) || t > now.getTime() || now.getTime() - t > WEEK_MS + 24 * 60 * 60 * 1000) untested.push(cap);
+    else if (row.passed !== true) failing.push(cap);
+  }
+  return { independent: failing.length === 0 && untested.length === 0, failing, untested };
+}
+
+// ---------------------------------------------------------------------------
+// Dual-model (AMD + NVIDIA) code review
+// ---------------------------------------------------------------------------
+
+export type ReviewProvider = "amd" | "nvidia" | "groq";
+
+/** Owner 2026-12-07: when AMD fails 3 bounded attempts (5xx/timeout), an independent different-family standby reviewer takes its seat. */
+export const AMD_STANDBY_REVIEWER: ReviewProvider = "groq";
+export const AMD_OUTAGE_MIN_FAILURES = 3;
+
+export type CodingBenchmark = {
+  provider: ReviewProvider;
+  model: string;
+  /** Quality score 0–10 from the independent judge, averaged over several samples. */
+  quality: number;
+  samples: number;
+  medianLatencyMs: number;
+  healthy: boolean;
+};
+
+/** Minimum samples per provider before a ranking may decide the first reviewer. */
+export const MIN_BENCHMARK_SAMPLES = 3;
+
+export type ReviewOrder =
+  | { ok: true; first: CodingBenchmark; second: CodingBenchmark }
+  | { ok: false; reason: string };
+
+/**
+ * Pick the first reviewer (sender) and the cross-validator from a fresh coding benchmark.
+ * Quality decides; latency only breaks near-ties (within 0.25), so one slow reply cannot demote a model.
+ */
+export function pickReviewOrder(benchmarks: CodingBenchmark[]): ReviewOrder {
+  const best = (p: ReviewProvider) =>
+    benchmarks
+      .filter((b) => b.provider === p && b.healthy && b.samples >= MIN_BENCHMARK_SAMPLES && Number.isInteger(b.samples) && Number.isFinite(b.quality) && b.quality >= 0 && b.quality <= 10 && Number.isFinite(b.medianLatencyMs) && b.medianLatencyMs >= 0 && b.model.trim().length > 0)
+      .sort((a, b) => b.quality - a.quality || a.medianLatencyMs - b.medianLatencyMs)[0];
+  const amd = best("amd");
+  const nvidia = best("nvidia");
+  if (!amd || !nvidia) {
+    return { ok: false, reason: `benchmark incomplete: need a healthy ${MIN_BENCHMARK_SAMPLES}-sample result from both AMD and NVIDIA` };
+  }
+  const diff = amd.quality - nvidia.quality;
+  const amdFirst = Math.abs(diff) <= 0.25 ? amd.medianLatencyMs < nvidia.medianLatencyMs : diff > 0;
+  return amdFirst ? { ok: true, first: amd, second: nvidia } : { ok: true, first: nvidia, second: amd };
+}
+
+export type ReviewReport = {
+  provider: ReviewProvider;
+  model: string;
+  /** Files the model actually received in full (not excerpts). */
+  filesReviewed: string[];
+  /** Did the full test suite run against this report's fixes? */
+  fullTestSuitePassed: boolean;
+  complete: boolean;
+  role?: "originator" | "reviewer";
+  candidateCommit?: string;
+  testedCommit?: string;
+  approved?: boolean;
+  /** Set on a standby report that replaces AMD, with the failed AMD attempts as evidence. */
+  substituteFor?: "amd";
+  amdFailedAttempts?: number;
+};
+
+export type ImplementationGate = { allowed: true } | { allowed: false; reasons: string[] };
+
+/**
+ * Implementation is pre-approved by the owner, but only after BOTH providers returned a complete
+ * full-coverage report and the full test suite passed for each. Partial reviews never unlock it.
+ */
+export function implementationGate(scope: string[], reports: ReviewReport[]): ImplementationGate {
+  const reasons: string[] = [];
+  if (scope.length === 0 || scope.some(path => !path.trim())) reasons.push("review scope is empty");
+  const originator = reports.find(report => report.role === "originator");
+  const reviewer = reports.find(report => report.role === "reviewer");
+  if (!originator || !reviewer || originator.provider === reviewer.provider) reasons.push("independent originator and reviewer required");
+  const candidate = originator?.candidateCommit;
+  if (!candidate?.trim() || reviewer?.candidateCommit !== candidate) reasons.push("reports must bind to the same candidate commit");
+  const amdSeat = reports.find((x) => x.provider === "amd")
+    ?? reports.find((x) => x.provider === AMD_STANDBY_REVIEWER && x.substituteFor === "amd" && (x.amdFailedAttempts ?? 0) >= AMD_OUTAGE_MIN_FAILURES);
+  for (const p of ["amd", "nvidia"] as const) {
+    const r = p === "amd" ? amdSeat : reports.find((x) => x.provider === p);
+    if (!r) {
+      reasons.push(`${p}: no report received`);
+      continue;
+    }
+    if (!r.approved) reasons.push(`${p}: candidate not approved`);
+    if (!r.candidateCommit || r.testedCommit !== r.candidateCommit) reasons.push(`${p}: full tests must bind to candidate commit`);
+    if (!r.complete) reasons.push(`${p}: report incomplete`);
+    const missing = scope.filter((f) => !r.filesReviewed.includes(f));
+    if (missing.length) reasons.push(`${p}: ${missing.length} file(s) not reviewed in full`);
+    if (!r.fullTestSuitePassed) reasons.push(`${p}: full test suite not passed`);
+  }
+  return reasons.length ? { allowed: false, reasons } : { allowed: true };
+}
+
+/** Weekly end-to-end checks every portal runs inside its existing weekly audit cron. */
+export const WEEKLY_ZERO_CREDIT_CHECKS = [
+  "Every capability in ZERO_CREDIT_CAPABILITIES is exercised end to end with a real or test account",
+  "Every connector call uses the portal's own provider credential directly (no Lovable connector gateway at runtime)",
+  "AI and search use provider keys from the vault with bounded timeouts, quotas and graceful degradation",
+  "Build, deploy and rollback succeed from GitHub without Lovable chat",
+  "Backup restore rehearsal evidence is newer than 30 days",
+  "No secret appears in client bundles (VITE_* contains only publishable values)",
+  "Dual AMD + NVIDIA full-code review ran; fixes applied only after both complete reports and full test pass",
+] as const;
+
+```
+
+## Carried forward from v107
 # Fleet Patch v107 — Independent providers and exact-candidate reviews
 
 ## Topmost clarification — overrides conflicting historical guidance below
@@ -99,7 +470,11 @@ export function evaluateZeroCreditIndependence(
 // Dual-model (AMD + NVIDIA) code review
 // ---------------------------------------------------------------------------
 
-export type ReviewProvider = "amd" | "nvidia";
+export type ReviewProvider = "amd" | "nvidia" | "groq";
+
+/** Owner 2026-12-07: when AMD fails 3 bounded attempts (5xx/timeout), an independent different-family standby reviewer takes its seat. */
+export const AMD_STANDBY_REVIEWER: ReviewProvider = "groq";
+export const AMD_OUTAGE_MIN_FAILURES = 3;
 
 export type CodingBenchmark = {
   provider: ReviewProvider;
@@ -149,6 +524,9 @@ export type ReviewReport = {
   candidateCommit?: string;
   testedCommit?: string;
   approved?: boolean;
+  /** Set on a standby report that replaces AMD, with the failed AMD attempts as evidence. */
+  substituteFor?: "amd";
+  amdFailedAttempts?: number;
 };
 
 export type ImplementationGate = { allowed: true } | { allowed: false; reasons: string[] };
@@ -165,8 +543,10 @@ export function implementationGate(scope: string[], reports: ReviewReport[]): Im
   if (!originator || !reviewer || originator.provider === reviewer.provider) reasons.push("independent originator and reviewer required");
   const candidate = originator?.candidateCommit;
   if (!candidate?.trim() || reviewer?.candidateCommit !== candidate) reasons.push("reports must bind to the same candidate commit");
+  const amdSeat = reports.find((x) => x.provider === "amd")
+    ?? reports.find((x) => x.provider === AMD_STANDBY_REVIEWER && x.substituteFor === "amd" && (x.amdFailedAttempts ?? 0) >= AMD_OUTAGE_MIN_FAILURES);
   for (const p of ["amd", "nvidia"] as const) {
-    const r = reports.find((x) => x.provider === p);
+    const r = p === "amd" ? amdSeat : reports.find((x) => x.provider === p);
     if (!r) {
       reasons.push(`${p}: no report received`);
       continue;
@@ -253,6 +633,17 @@ describe("implementation gate", () => {
   });
   it("blocks partial-file reviews", () => {
     expect(implementationGate(scope, [full("amd"), { ...full("nvidia"), filesReviewed: ["a.ts"] }]).allowed).toBe(false);
+  });
+});
+
+import { implementationGate as gate2 } from "./zero-credit-continuity-policy";
+describe("AMD standby reviewer", () => {
+  const scope = ["a.ts"];
+  const nv = { provider: "nvidia" as const, model: "u", filesReviewed: scope, fullTestSuitePassed: true, complete: true, role: "originator" as const, candidateCommit: "c1", testedCommit: "c1", approved: true };
+  const sb = { provider: "groq" as const, model: "g", filesReviewed: scope, fullTestSuitePassed: true, complete: true, role: "reviewer" as const, candidateCommit: "c1", testedCommit: "c1", approved: true, substituteFor: "amd" as const };
+  it("allows the standby only after 3 failed AMD attempts", () => {
+    expect(gate2(scope, [nv, { ...sb, amdFailedAttempts: 3 }]).allowed).toBe(true);
+    expect(gate2(scope, [nv, { ...sb, amdFailedAttempts: 1 }]).allowed).toBe(false);
   });
 });
 
