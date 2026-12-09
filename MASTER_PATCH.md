@@ -1,4 +1,11 @@
-# Fleet Patch v108 — Urgent: first-degree LinkedIn, exact product links, no text-only ads, AMD standby reviewer
+# Fleet Patch v108 — Candidate repairs: first-degree LinkedIn, exact product links, no text-only ads
+
+## Release evidence limitation
+This is a repair candidate, not a certified automatic implementation release.
+The saved reviews covered the candidate diff, not complete unchanged source, and
+do not establish benchmarked model origination. Complete AMD/NVIDIA source review,
+model-originated candidate and exact-candidate tests remain required before rollout.
+Do not report these repairs as installed or live on another portal.
 
 ## Urgent owner rules (2026-12-07) — apply in every portal that has the matching feature
 1. LinkedIn private messages go ONLY to people proven to be current 1st-degree
@@ -14,9 +21,8 @@
    If none is reachable, HOLD and retry every 30 minutes (max 4), then park as failed
    for review. Native LinkedIn must also read the first https item of mediaUrls.
 4. Code review gate: best-ranked AMD/NVIDIA model originates, the other reviews the
-   SAME candidate hash, full test suite must pass. If AMD fails 3 bounded attempts
-   (5xx/timeout), an independent different-family standby (Groq GPT-OSS) takes the
-   AMD seat — never the same provider as the originator.
+   SAME candidate hash, full test suite must pass. AMD is responding again.
+   A standby provider was probed, but does not replace the required AMD report.
 
 Portal-owned adaptation only: do not overwrite custom code; adapt to your schema.
 Use your OWN provider connections; Command Center connections never carry over.
@@ -110,7 +116,7 @@ export function isVerifiedFirstDegree(input: DegreeEvidence | DegreeEvidence[] |
   if (!c) return false;
   if (!c.first_degree_verified_at || !c.profile_url || c.opted_out || c.lead_status === "not_connected") return false;
   const at = new Date(c.first_degree_verified_at).getTime();
-  return Number.isFinite(at) && now.getTime() - at <= FIRST_DEGREE_MAX_AGE_DAYS * 86400000;
+  return Number.isFinite(at) && at <= now.getTime() && now.getTime() - at <= FIRST_DEGREE_MAX_AGE_DAYS * 86400000;
 }
 
 ```
@@ -157,7 +163,7 @@ function catalogue(): (CampaignCta & { match: string[] })[] {
   }));
   const products = PRODUCTS.filter((p) => p.key !== "innovexsis").map((p) => ({
     name: p.name,
-    description: p.tagline.split(/(?<=[.!?—])\s/)[0]!.replace(/[—\s]+$/, "").slice(0, 140),
+    description: (p.tagline.split(/(?<=[.!?—])\s/)[0] ?? p.tagline).replace(/[—\s]+$/, "").slice(0, 140),
     url: `https://${SITE_DOMAIN}/products/${p.key}`,
     match: [p.name, p.key].map(words).filter((m) => m.length >= 4),
   }));
@@ -178,16 +184,16 @@ export function resolveCampaignCta(copy: string, ctaUrl?: string | null): Campai
   return hit ? { name: hit.name, description: hit.description, url: hit.url, installUrl: hit.installUrl } : UMBRELLA;
 }
 
-/** True when the copy already contains a link to the CTA's host. */
+/** True only when the copy contains the advertised page, not another page on its host. */
 export function hasCtaLink(text: string, url: string): boolean {
   const h = hostOf(url);
   const p = pathOf(url);
   // The exact advertised page must be present: another page on the same host does not count.
-  return (text.match(/https?:\/\/[^\s)]+/gi) ?? []).some((u) => hostOf(u) === h && (pathOf(u) === p || p === "/"));
+  return Boolean(h && p) && (text.match(/https?:\/\/[^\s)]+/gi) ?? []).some((u) => hostOf(u) === h && pathOf(u) === p);
 }
 
 function pathOf(u: string): string {
-  try { return (new URL(u.replace(/[.,!?;:]+$/, "")).pathname.replace(/\/+$/, "") || "/").toLowerCase(); } catch { return ""; }
+  try { return new URL(u.replace(/[.,!?;:]+$/, "")).pathname.replace(/\/+$/, "") || "/"; } catch { return ""; }
 }
 
 /** Append "👉 <name>: <description>\n🔗 <url>" (plus app install link) when the copy lacks the product link. */
@@ -264,11 +270,7 @@ export function evaluateZeroCreditIndependence(
 // Dual-model (AMD + NVIDIA) code review
 // ---------------------------------------------------------------------------
 
-export type ReviewProvider = "amd" | "nvidia" | "groq";
-
-/** Owner 2026-12-07: when AMD fails 3 bounded attempts (5xx/timeout), an independent different-family standby reviewer takes its seat. */
-export const AMD_STANDBY_REVIEWER: ReviewProvider = "groq";
-export const AMD_OUTAGE_MIN_FAILURES = 3;
+export type ReviewProvider = "amd" | "nvidia";
 
 export type CodingBenchmark = {
   provider: ReviewProvider;
@@ -318,9 +320,6 @@ export type ReviewReport = {
   candidateCommit?: string;
   testedCommit?: string;
   approved?: boolean;
-  /** Set on a standby report that replaces AMD, with the failed AMD attempts as evidence. */
-  substituteFor?: "amd";
-  amdFailedAttempts?: number;
 };
 
 export type ImplementationGate = { allowed: true } | { allowed: false; reasons: string[] };
@@ -337,10 +336,8 @@ export function implementationGate(scope: string[], reports: ReviewReport[]): Im
   if (!originator || !reviewer || originator.provider === reviewer.provider) reasons.push("independent originator and reviewer required");
   const candidate = originator?.candidateCommit;
   if (!candidate?.trim() || reviewer?.candidateCommit !== candidate) reasons.push("reports must bind to the same candidate commit");
-  const amdSeat = reports.find((x) => x.provider === "amd")
-    ?? reports.find((x) => x.provider === AMD_STANDBY_REVIEWER && x.substituteFor === "amd" && (x.amdFailedAttempts ?? 0) >= AMD_OUTAGE_MIN_FAILURES);
   for (const p of ["amd", "nvidia"] as const) {
-    const r = p === "amd" ? amdSeat : reports.find((x) => x.provider === p);
+    const r = reports.find((x) => x.provider === p);
     if (!r) {
       reasons.push(`${p}: no report received`);
       continue;
@@ -470,11 +467,7 @@ export function evaluateZeroCreditIndependence(
 // Dual-model (AMD + NVIDIA) code review
 // ---------------------------------------------------------------------------
 
-export type ReviewProvider = "amd" | "nvidia" | "groq";
-
-/** Owner 2026-12-07: when AMD fails 3 bounded attempts (5xx/timeout), an independent different-family standby reviewer takes its seat. */
-export const AMD_STANDBY_REVIEWER: ReviewProvider = "groq";
-export const AMD_OUTAGE_MIN_FAILURES = 3;
+export type ReviewProvider = "amd" | "nvidia";
 
 export type CodingBenchmark = {
   provider: ReviewProvider;
@@ -524,9 +517,6 @@ export type ReviewReport = {
   candidateCommit?: string;
   testedCommit?: string;
   approved?: boolean;
-  /** Set on a standby report that replaces AMD, with the failed AMD attempts as evidence. */
-  substituteFor?: "amd";
-  amdFailedAttempts?: number;
 };
 
 export type ImplementationGate = { allowed: true } | { allowed: false; reasons: string[] };
@@ -543,10 +533,8 @@ export function implementationGate(scope: string[], reports: ReviewReport[]): Im
   if (!originator || !reviewer || originator.provider === reviewer.provider) reasons.push("independent originator and reviewer required");
   const candidate = originator?.candidateCommit;
   if (!candidate?.trim() || reviewer?.candidateCommit !== candidate) reasons.push("reports must bind to the same candidate commit");
-  const amdSeat = reports.find((x) => x.provider === "amd")
-    ?? reports.find((x) => x.provider === AMD_STANDBY_REVIEWER && x.substituteFor === "amd" && (x.amdFailedAttempts ?? 0) >= AMD_OUTAGE_MIN_FAILURES);
   for (const p of ["amd", "nvidia"] as const) {
-    const r = p === "amd" ? amdSeat : reports.find((x) => x.provider === p);
+    const r = reports.find((x) => x.provider === p);
     if (!r) {
       reasons.push(`${p}: no report received`);
       continue;
@@ -636,14 +624,11 @@ describe("implementation gate", () => {
   });
 });
 
-import { implementationGate as gate2 } from "./zero-credit-continuity-policy";
-describe("AMD standby reviewer", () => {
+describe("AMD review remains required", () => {
   const scope = ["a.ts"];
   const nv = { provider: "nvidia" as const, model: "u", filesReviewed: scope, fullTestSuitePassed: true, complete: true, role: "originator" as const, candidateCommit: "c1", testedCommit: "c1", approved: true };
-  const sb = { provider: "groq" as const, model: "g", filesReviewed: scope, fullTestSuitePassed: true, complete: true, role: "reviewer" as const, candidateCommit: "c1", testedCommit: "c1", approved: true, substituteFor: "amd" as const };
-  it("allows the standby only after 3 failed AMD attempts", () => {
-    expect(gate2(scope, [nv, { ...sb, amdFailedAttempts: 3 }]).allowed).toBe(true);
-    expect(gate2(scope, [nv, { ...sb, amdFailedAttempts: 1 }]).allowed).toBe(false);
+  it("cannot replace AMD with a second NVIDIA report", () => {
+    expect(implementationGate(scope, [nv, { ...nv, role: "reviewer" }]).allowed).toBe(false);
   });
 });
 
