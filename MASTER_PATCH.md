@@ -1,3 +1,129 @@
+# Fleet Patch v109 — TOP RULE: every social post hides the phone, prints the exact product link and carries a picture
+
+## Why
+Live LinkedIn posts on 2026-12-08 (Dipika S, MyPropey content) went out with the
+owner's raw phone number, a wa.me/<number> link, no picture and no product page link.
+Command Center was not the sender (it has published no LinkedIn post since
+2026-11-29), so the gate must run inside EVERY portal that publishes socially,
+including Buffer and native adapters.
+
+## Mandatory rules (owner top rule 2026-12-09, permanent)
+1. Never print the owner's phone numbers (+91 97172 20498, +91 99569 99969) or a
+   wa.me/<number> link in any public social post. Use only
+   "💬 Tap to chat on WhatsApp: https://walink.me/39obmh".
+   The full contact block with phone stays only for email and one-to-one WhatsApp.
+2. Print the EXACT advertised product/service page URL in full on its own line
+   ("🔗 https://<portal>/<product-page>") with a one-line description, so it shows
+   as a blue clickable link. Homepage or another page of the same site does not count.
+3. Picture channels never publish text-only. Order: approved shared-Drive image ->
+   this portal's saved/old images -> real page screenshot -> free generator.
+   If none is reachable, HOLD and retry every 30 minutes; never send without a picture.
+4. Run enforceSocialPostCompliance() at the FINAL publisher, after every other
+   caption step, and publish only when it returns ok=true.
+5. Razorpay webhooks: verify X-Razorpay-Signature with the secret saved in YOUR
+   project (must equal the secret in Razorpay Dashboard -> Webhooks), then return
+   HTTP 200 within 5 seconds and do slow work afterwards. Re-enable the webhook and
+   replay the last 7 days of events after the fix.
+
+Portal-owned adaptation: copy the module below, call it from your own publisher,
+do not overwrite unrelated custom code, use your OWN provider connections.
+Report adoption only through the signed patch-verify ack with same-host live proof
+(one published post URL showing the picture, the exact product link and no phone).
+Receipt is not installation.
+
+```typescript
+// src/lib/social-post-compliance.ts
+// Fleet v109 — self-contained social post compliance gate (owner top rule 2026-12-09).
+// Copy this file verbatim into any portal; it has no imports.
+// Every public social post (LinkedIn, Facebook, Instagram, X, Threads, Telegram,
+// Pinterest, Buffer, ...) must pass it at the FINAL publisher:
+//  1. The owner's raw phone number and wa.me/<number> links never appear; they are
+//     replaced by the short WhatsApp link (crawlers harvest raw numbers -> spam).
+//  2. The EXACT advertised product/service page URL is printed in full on its own
+//     line (networks render it as a blue clickable link). Homepage-only or another
+//     page on the same site does not count when a product page is known.
+//  3. Picture-capable channels never publish text-only: supply a saved/Drive/old
+//     image or screenshot; otherwise the post is HELD (retry), never sent.
+
+export const SHORT_WHATSAPP_URL = "https://walink.me/39obmh";
+const OWNER_LOCAL_NUMBERS = ["9717220498", "9956999969"];
+const TEXT_ONLY_CHANNELS = new Set(["email", "email_newsletter", "whatsapp", "whatsapp_business", "sms", "quora", "reddit", "nextdoor", "wordpress", "geo", "medium", "devto", "hashnode", "blog", "discord"]);
+
+export function hidesOwnerPhone(text: string): string {
+  let out = text;
+  for (const local of OWNER_LOCAL_NUMBERS) {
+    const spaced = local.split("").join("[\\s.()-]*");
+    out = out
+      .replace(new RegExp(`https?://(?:www\\.)?(?:wa\\.me|api\\.whatsapp\\.com/send/?\\?phone=)/?\\+?(?:91)?${local}[^\\s)]*`, "gi"), SHORT_WHATSAPP_URL)
+      .replace(new RegExp(`tel:\\+?(?:91)?${local}`, "gi"), SHORT_WHATSAPP_URL)
+      .replace(new RegExp(`(?:\\+?\\(?91\\)?[\\s.-]*)?${spaced}`, "g"), SHORT_WHATSAPP_URL);
+  }
+  // A label left in front of the short link ("Phone / WhatsApp: <link>") becomes a plain invitation.
+  out = out.replace(/(?:Phone\s*\/\s*WhatsApp|Phone|Call|Mobile)\s*:\s*https:\/\/walink\.me\/39obmh/gi, `💬 Tap to chat on WhatsApp: ${SHORT_WHATSAPP_URL}`);
+  // Collapse duplicate short-link lines.
+  const seen = new Set<string>();
+  return out.split("\n").filter((line) => {
+    if (!line.includes(SHORT_WHATSAPP_URL)) return true;
+    const key = "wa";
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  }).join("\n");
+}
+
+function normalise(url: string): string | null {
+  try {
+    const u = new URL(url);
+    if (u.protocol !== "https:") return null;
+    return `${u.hostname.replace(/^www\./, "")}${u.pathname.replace(/\/+$/, "") || "/"}`;
+  } catch { return null; }
+}
+
+/** True when the caption prints the exact product URL (same host AND same path). */
+export function hasExactProductUrl(text: string, productUrl: string): boolean {
+  const want = normalise(productUrl);
+  if (!want) return false;
+  return (text.match(/https:\/\/[^\s)<>"]+/gi) ?? []).some((u) => normalise(u.replace(/[.,;!]+$/, "")) === want);
+}
+
+export function withExactProductUrl(text: string, productUrl: string, description?: string): string {
+  if (hasExactProductUrl(text, productUrl)) return text;
+  const line = description?.trim() ? `👉 ${description.trim()}\n🔗 ${productUrl}` : `🔗 ${productUrl}`;
+  return `${text.trimEnd()}\n\n${line}`;
+}
+
+export interface SocialPostInput {
+  channel: string;
+  text: string;
+  /** Exact advertised product/service page (https). */
+  productUrl: string | null | undefined;
+  productDescription?: string;
+  /** Candidate media in priority order: approved Drive/saved image, old image, screenshot. */
+  media: Array<string | null | undefined>;
+}
+
+export type SocialPostDecision =
+  | { ok: true; text: string; imageUrl: string | null }
+  | { ok: false; hold: true; reason: "product_url_missing" | "media_required_unavailable"; text: string };
+
+/** Final gate. ok=false means HOLD and retry later; never publish the post as-is. */
+export function enforceSocialPostCompliance(input: SocialPostInput): SocialPostDecision {
+  let text = hidesOwnerPhone(input.text);
+  if (!text.includes(SHORT_WHATSAPP_URL) && !/^(google_business|gbp|google)$/i.test(input.channel.trim())) {
+    text = `${text.trimEnd()}\n\n💬 Tap to chat on WhatsApp: ${SHORT_WHATSAPP_URL}`;
+  }
+  if (!input.productUrl || !normalise(input.productUrl)) return { ok: false, hold: true, reason: "product_url_missing", text };
+  text = withExactProductUrl(text, input.productUrl, input.productDescription);
+  const channel = input.channel.trim().toLowerCase();
+  if (TEXT_ONLY_CHANNELS.has(channel)) return { ok: true, text, imageUrl: null };
+  const imageUrl = input.media.find((m): m is string => typeof m === "string" && /^https:\/\//i.test(m)) ?? null;
+  if (!imageUrl) return { ok: false, hold: true, reason: "media_required_unavailable", text };
+  return { ok: true, text, imageUrl };
+}
+
+```
+
+## Carried forward from v108
 # Fleet Patch v108 — Candidate repairs: first-degree LinkedIn, exact product links, no text-only ads
 
 ## Release evidence limitation
