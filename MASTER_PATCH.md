@@ -1,3 +1,29 @@
+# Fleet Patch v110 — Connections that survive any workspace or account move
+
+## Why
+After each Lovable workspace/account move every Lovable connector (LinkedIn, Gmail,
+Drive, Sheets, Search Console, Zoho) disconnected and posting, Sheets and CRM stopped.
+
+## Mandatory rules (owner 2026-12-10, permanent)
+1. Your OWN provider connections come first. Store every provider key/token in YOUR
+   project's database, encrypted (AES-256-GCM, key in your project secrets), in a
+   service-role-only table. Lovable connectors are a backup only.
+2. OAuth providers (Google, LinkedIn, Zoho, Canva) use YOUR OWN OAuth app (client id +
+   secret in your project secrets), state + PKCE, single-use 10-minute state, offline
+   refresh tokens, and a per-connection refresh lock.
+3. Every day, test every saved key with a harmless read: 2xx = working, 401/403 =
+   key rejected (alert the owner), other = provider issue (keep the key).
+4. Every day, copy connection records and ENCRYPTED key rows (never plain values) to
+   the owner's external database, read the copy back, and alert if it does not match.
+   After a move, restore missing rows from that copy before anything else.
+5. Never share keys between portals. Command Center shares only this guidance.
+6. Never print a key value in logs, pages, prompts or reports.
+
+Portal-owned adaptation: implement inside your own code without overwriting unrelated
+custom code. Report adoption only through the signed patch-verify ack with proof
+(today's key-check result counts + external copy readback count). Receipt is not installation.
+
+## Carried forward from v109
 # Fleet Patch v109 — TOP RULE: every social post hides the phone, prints the exact product link and carries a picture
 
 ## Why
