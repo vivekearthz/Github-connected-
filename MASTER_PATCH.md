@@ -1,3 +1,158 @@
+# Fleet Patch v114 — No online property checkout, reference-date price guard & live WA approvals (21 Dec 2026)
+
+Apply inside your own code; do not overwrite unrelated custom code. Receipt of this file is
+not installation: republish and send the signed ack with live proof.
+
+## 1. Property listings: never sell property online (every portal — safeguard)
+Property is never bought online. On every property listing (sale or rent):
+- Remove any "Checkout total" card and any "Proceed to secure checkout" button.
+- Show only the raw advertised price — no platform fee, payment gateway fee, escrow,
+  verification fee or GST.
+- Keep online checkout only for ancillary services (for example agreements, inspection or
+  document verification), never on the property listing itself.
+
+## 2. Never read reference dates as a price (every portal — safeguard)
+- Strip ad references matching IXA-YYYYMMDD-XXXXX (for example IXA-20261215-C0K4X) and ISO
+  dates before scanning listing text for a numeric price.
+- Never parse the 8-digit date inside a reference as a rupee amount (e.g. ₹20,261,215 /
+  ₹2,02,61,215). When no real advertised price is present, show "Price on request" (never ₹0).
+
+## 3. Live WhatsApp template approvals (every portal)
+- Command Center's /api/public/portal/wa-template-approvals now accepts both signed POST
+  (X-Sync-Signature HMAC-SHA256 of the raw JSON body) and GET, returning JSON refreshed from
+  Meta within five minutes for each contract template (status_update, otpverify,
+  payment_receipt, whatsapppaymentapproval, innovexsis_enquiry_received,
+  innovexsis_listing_live) with status, category, language, parameterCount and checkedAt.
+- The same approvals map is also included inside centralWhatsapp.approvals in
+  /api/public/portal/wa-policy.
+
+## 4. Two-slot connections: order is not important (every portal — owner 2026-12-21)
+- For every connection with two slots (LinkedIn, Gmail, Drive, Search Console and any other
+  dual account), the only requirement is two distinct, working accounts.
+- Which account sits in slot 1 or slot 2 does not matter. Never fail a readiness check, hold a
+  post or ask the owner to reconnect only because the two accounts are in the other order.
+- Still refuse when both slots resolve to the same identity or either slot cannot authenticate.
+- This replaces any earlier slot-order wording carried forward below.
+
+## Carried forward from v113
+# Fleet Patch v113 — Reactivation wording and listing receivers (21 Dec 2026)
+
+Apply inside your own code; do not overwrite unrelated custom code. Receipt of this file is
+not installation: republish and send the signed ack with live proof.
+
+## 1. Reactivation: one page, one button (every portal) — CORRECTION
+Earlier text (v106 section 4) said /config-propagation "is not a reactivation page" while
+rule 6 (v111) sent retired portals there. That sentence is withdrawn. The single rule is:
+- A retired portal's signed POST /api/public/portal/register answers 409 portal_retired and
+  now includes "owner_action" with the exact owner link.
+- Only the owner reactivates: Command Center → Config propagation → Reactivate on the
+  portal's row, direct link /config-propagation?portal=<portal_key>.
+- After reactivation the same signed POST answers 200. Then send the signed heartbeat and the
+  patch acknowledgement.
+- Whether a portal has "a signed heartbeat" is read from Command Center's stored heartbeat
+  time for that portal. A portal that received HTTP 200 for a signed heartbeat is not to be
+  described as having none.
+
+## 2. Listing receivers (portals that receive WhatsApp group listings)
+POST /api/public/webhooks/innovexsis-group-post, signed as before. Command Center measured
+these faults on 21 December; each is fixed inside the receiving portal only.
+- Picture saving (MyPropey): two listings were refused five times with HTTP 503
+  { "error": "listing_picture_save_failed" } although the same public picture link saved
+  successfully for another listing. Save the picture under a name unique to the listing
+  (for example <listing id>/<wam_id>), overwrite on retry, and never fail the whole listing
+  because its picture could not be stored: publish with your own fallback picture and report
+  { "ok": true, "published": true, "listing_url": "...", "picture_saved": false }.
+  Command Center now offers one different picture after such a refusal.
+- Services section (Kimi Search / AlternateVisa): funding, loan and other service offers are
+  refused with 422 "section_must_be_jobs". Add a Services section: accept
+  listing_kind "service" with no price, file it under Services (never Jobs, never a priced
+  product), and answer the readiness probe so waiting service posts are released. Job posts
+  stay in Jobs.
+- No receiver (GrantGenius): no receiving address exists, so its listings wait. Install the
+  same signed receiver at https://startupgrants.innovexsis.com/api/public/webhooks/innovexsis-group-post,
+  answer 401 to an unsigned call, and report the address in your signed heartbeat.
+- Every receiver: retries carry the same wam_id and must update the same listing, never
+  create a second one. Always return listing_url for a published listing.
+
+## 3. Shared WhatsApp callback key (Dare to Law)
+The owner's callback setup is the Emovur Test address (same account, WABA and phone as live
+sending). Its secret key differs from the live sending key. Accept either key in api-key,
+x-api-key or Authorization: Bearer; hold the callback key in your own secure store as
+EMOVUR_WEBHOOK_SECRET; never ask for an invented secret; unauthenticated calls answer 401,
+never 503. Live sending stays on the Connect address.
+
+## Carried forward from v112
+# Fleet Patch v112 — Delivery proof repair (19 Dec 2026)
+
+Urgent delivery recovery. Apply inside your own code; do not overwrite unrelated custom code.
+Receipt of this file is not installation: republish and send the signed ack with live proof.
+
+## 1. Install the signed assignments receiver (every portal)
+Command Center measured that most portals answer 404 (or a web page) at
+POST /api/public/portal/assignments, so task updates are held for them. Install it now.
+- Route: POST https://<your-domain>/api/public/portal/assignments (server route; on a
+  static single-page portal use your existing backend function and expose that exact path).
+- Verify the X-Sync-Signature header (hex HMAC-SHA256 of the exact raw body) with the same
+  sync key your heartbeat already uses. Wrong or missing signature: 401. Never 404, never HTML.
+- Body: { portal_key, assignments: [{ id, title, assignee, due_date, status, updated_at }] }
+  with status one of pending | in_progress | blocked | done. Reject another portal_key (403).
+- Upsert by id, keeping the row with the newest updated_at; retries must not duplicate.
+- Reply 200 JSON only after the rows are stored:
+  { "ok": true, "portal_key": "<your key>", "accepted": <number stored> }
+- This receiver stores task status only. It must not change code, credentials, payments
+  or customer delivery. Command Center resumes held updates by itself once it answers 401
+  to an unsigned probe.
+
+## 2. Shared WhatsApp callback address (the portal that owns it — Dare to Law)
+https://daretolaw.com/api/public/webhooks/whatsapp currently answers every callback with
+HTTP 503 "Webhook secret not configured". Emovur never supplies a webhook signing secret,
+so every delivered/read receipt for every portal is being dropped.
+- Accept a callback when EITHER Meta's x-hub-signature-256 verifies OR the api-key /
+  x-api-key / Authorization header equals the Emovur API key you already hold. Never
+  require a separate webhook secret. Unauthenticated calls: 401, never 503.
+- Store the raw callback first, answer 200 within one second, process afterwards.
+- For each statuses[] entry, relay a minimized receipt (rule v90-B, unchanged):
+  POST https://command.innovexsis.com/api/public/portal/wa-receipts, signed with
+  X-Sync-Signature, body { portal_key, signed_at, receipts: [{ event_id,
+  provider_message_id, state: sent|delivered|read|failed, provider_ts, error_code? }] }.
+  No phone numbers, message text, media or keys. Retry 5xx with backoff; stop on 4xx.
+- Proof required: one real delivered or read receipt stored by Command Center.
+
+## 3. Accepted is not delivered; no blind resend (every portal)
+- A WhatsApp message the provider accepted stays "awaiting phone receipt" until a stored
+  delivered/read callback matches its message id. Never resend it to obtain proof.
+- An enquiry that gave no phone number has no WhatsApp reply to send: record it as
+  "not applicable" (the email reply covers it), never as blocked or needing a decision.
+  Never invent or look up a number. The same applies to a missing email address.
+
+## Carried forward from v111
+# Fleet Patch v111 — One consolidated release (11–16 Dec 2026)
+
+## Mandatory rules (owner, permanent)
+1. PRODUCT LINK ON EVERY POST. Every public social post, on every channel and from every
+   code path, prints the full https link of the exact product/service page being advertised
+   (plus the portal link) as its own line. Apply the check inside the LAST function that
+   calls the network or Buffer, not only in the campaign builder, so no direct sender can
+   skip it. A post whose page link cannot be resolved is held and retried, never sent bare.
+   Hashtags are not a link. Owner phone numbers stay hidden (v109).
+2. PICTURE OR HOLD (v109) and OWNED CONNECTIONS FIRST (v110) remain in force.
+3. SPECIALIST FIRST. Search, research, coding, debugging and analysis go to the ranked
+   specialist provider first; Lovable is used for UI/UX and the final checked change only.
+4. PROJECT MONITORING OFF. Never enable Lovable Project monitoring on any project.
+5. REPORT YOUR REAL VERSION. Your heartbeat and patch-verify ack must state the version your
+   LIVE site serves. A delivered file is not adoption: if you still report an older version
+   (for example v76 or v78) after receiving this file, apply it, republish, and send the
+   signed ack with live proof. Command Center lists you as "waiting" until then.
+6. RETIRED PORTALS. A retired entry is reactivated only by the owner in Command Center
+   (Config propagation → Reactivate), which keeps its history. After reactivation, send the
+   signed registration and heartbeat with your own per-portal sync key.
+7. WhatsApp reader confirmations: return published_url, target_portal and title for each
+   published group post so the phone reader and the owner dashboard show the live page.
+
+Portal-owned adaptation: implement inside your own code without overwriting unrelated
+custom code. Receipt is not installation.
+
+## Carried forward from v110
 # Fleet Patch v110 — Connections that survive any workspace or account move
 
 ## Why
@@ -939,8 +1094,11 @@ a capability passed without a real test result.
 ## 4. Reactivation / registration
 If your portal lost its Command Center link, re-register with a signed POST to
 https://command.innovexsis.com/api/public/portal/register (GET on the same URL returns the
-public, secret-free instructions). /config-propagation is an owner page behind sign-in, not a
-reactivation page.
+public, secret-free instructions). If that POST answers 409 portal_retired, only the owner can
+restore it: the owner signs in at
+https://command.innovexsis.com/config-propagation?portal=<your portal_key> and presses
+Reactivate on your portal's row (history is kept, no duplicate is created). Then repeat the
+signed POST and send your signed heartbeat.
 
 ---
 Carried forward (apply first if missing):
@@ -1755,15 +1913,15 @@ export interface MissingOwnerConnectorSlot {
 }
 
 const SLOT_LABELS: Record<string, { label: string; account: string }> = {
-  GOOGLE_MAIL_API_KEY: { label: "Gmail · slot 1", account: "vivekearthz@gmail.com" },
-  GOOGLE_MAIL_API_KEY_1: { label: "Gmail · slot 2", account: "vivekimtg@gmail.com" },
-  GOOGLE_DRIVE_API_KEY: { label: "Google Drive · slot 1", account: "vivekearthz@gmail.com" },
-  GOOGLE_DRIVE_API_KEY_1: { label: "Google Drive · slot 2", account: "vivekimtg@gmail.com" },
-  GOOGLE_SEARCH_CONSOLE_API_KEY: { label: "Search Console · slot 1", account: "vivekearthz@gmail.com" },
-  GOOGLE_SEARCH_CONSOLE_API_KEY_1: { label: "Search Console · slot 2", account: "vivekimtg@gmail.com" },
+  GOOGLE_MAIL_API_KEY: { label: "Gmail · slot 1", account: "vivekearthz@gmail.com or vivekimtg@gmail.com (either order)" },
+  GOOGLE_MAIL_API_KEY_1: { label: "Gmail · slot 2", account: "the other of vivekearthz@gmail.com / vivekimtg@gmail.com" },
+  GOOGLE_DRIVE_API_KEY: { label: "Google Drive · slot 1", account: "vivekearthz@gmail.com or vivekimtg@gmail.com (either order)" },
+  GOOGLE_DRIVE_API_KEY_1: { label: "Google Drive · slot 2", account: "the other of vivekearthz@gmail.com / vivekimtg@gmail.com" },
+  GOOGLE_SEARCH_CONSOLE_API_KEY: { label: "Search Console · slot 1", account: "vivekearthz@gmail.com or vivekimtg@gmail.com (either order)" },
+  GOOGLE_SEARCH_CONSOLE_API_KEY_1: { label: "Search Console · slot 2", account: "the other of vivekearthz@gmail.com / vivekimtg@gmail.com" },
   GOOGLE_SHEETS_API_KEY: { label: "Google Sheets", account: "owner-authorized Google account" },
-  LINKEDIN_API_KEY: { label: "LinkedIn · slot 1", account: "Vivek / vivekimtg@gmail.com" },
-  LINKEDIN_API_KEY_1: { label: "LinkedIn · slot 2", account: "Dipika / dipikalucknow@gmail.com" },
+  LINKEDIN_API_KEY: { label: "LinkedIn · slot 1", account: "Vivek (vivekimtg@gmail.com) or Dipika (dipikalucknow@gmail.com), either order" },
+  LINKEDIN_API_KEY_1: { label: "LinkedIn · slot 2", account: "the other of Vivek (vivekimtg@gmail.com) / Dipika (dipikalucknow@gmail.com)" },
   BING_WEBMASTER_TOOLS_API_KEY: { label: "Bing Webmaster Tools", account: "owner-authorized Bing account" },
   UDC_CANVA_API_KEY: { label: "Canva", account: "owner-authorized Canva account" },
   CLOUDFLARE_API_KEY: { label: "Cloudflare", account: "vivekearthz@gmail.com" },
@@ -2714,6 +2872,7 @@ application wholesale or copy owner credentials. Every rule below has executable
 import { publicWhatsappPortal } from "./whatsapp-public-portals";
 import { capGroupListingText } from "./listing-quality";
 import { DEFAULT_CONTACT } from "./portal-playbook";
+import { hasForbiddenPropertyCheckout, hasReferenceDateRenderedAsPrice } from "./listing-price";
 
 export interface GroupSignals {
   /** Forwarded-group label matched against source.group_ref ("" when unknown). */
@@ -3073,6 +3232,10 @@ export function assessGroupPublicationHtml(input: {
   if (input.envelope.listing_kind !== "service") {
     if (!adUid || copies === 0) return { live: false, reason: "public_listing_identity_missing" };
     if (copies !== 1) return { live: false, reason: "public_listing_duplicate_copy" };
+    if (input.envelope.portal_key === "mypropey") {
+      if (hasForbiddenPropertyCheckout(visibleText)) return { live: false, reason: "property_online_checkout_or_fees_visible" };
+      if (hasReferenceDateRenderedAsPrice(visibleText, adUid)) return { live: false, reason: "property_reference_date_used_as_price" };
+    }
     const missing = textEvidenceMissing();
     if (missing) return { live: false, reason: missing };
     try {
@@ -3191,6 +3354,36 @@ export const PRIORITY_PORTAL_KEYS = ["mypropey", "pahlastepfb0c33a4", "pahlastep
 /** Recheck interval for a post whose website has no receiving route yet (no attempt consumed). */
 export const AWAITING_ROUTE_RECHECK_MINUTES = 2;
 
+/**
+ * A website that could not save a post's picture gets one different picture on
+ * the next attempt, instead of the same picture until the attempts run out.
+ */
+export function shouldSwapRefusedPicture(lastError: string | null | undefined, payload: unknown): boolean {
+  if (!/listing_picture_save_failed/.test(lastError ?? "")) return false;
+  return typeof (payload as { picture_swapped_at?: unknown } | null)?.picture_swapped_at !== "string";
+}
+
+/** The same advert posted again in a group: same opening wording once spacing, case and symbols are ignored. */
+export function sameAdvertText(a: string | null | undefined, b: string | null | undefined): boolean {
+  const key = (s: string | null | undefined) => (s ?? "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim().slice(0, 80);
+  const left = key(a);
+  const right = key(b);
+  const length = Math.min(left.length, right.length);
+  return length >= 30 && left.slice(0, length) === right.slice(0, length);
+}
+
+/**
+ * Posts for a website with no receiving address wait without taking a place in
+ * the sending batch, so they can never hold back posts for connected websites.
+ */
+export function splitRoutableForwards<T extends { portal_key: string }>(
+  rows: T[], hasRoute: (portalKey: string) => boolean, maxItems: number,
+): { send: T[]; waiting: T[] } {
+  const waiting = rows.filter(r => !hasRoute(r.portal_key));
+  const send = sortForwardsByPriority(rows.filter(r => hasRoute(r.portal_key))).slice(0, Math.max(0, maxItems));
+  return { send, waiting };
+}
+
 /** Missing-media reconciliation is bounded and uses the original wam_id. */
 export function groupMediaRepairDue(payload: {
   envelope?: { generated_image_url?: unknown };
@@ -3235,6 +3428,45 @@ export function receiptForOutcome(outcome: string, autoPublish: boolean): { stat
       : { state: "held", reason: "awaiting_owner_approval" };
   }
   return { state: "rejected", reason: outcome };
+}
+
+/**
+ * Public read sources for client-rendered portals (publishable keys only; the
+ * same values the portal ships to every browser). Maps /listing/<section>/<uuid>.
+ */
+const PORTAL_PUBLIC_RECORDS: Record<string, { base: string; key: string; tables: Record<string, string> }> = {
+  "mypropey.com": {
+    base: "https://eoeynidaopypkyzgrefp.supabase.co/rest/v1/",
+    key: "sb_publishable_qIlVTEgyZoQosX2lnueq5Q_0xGJCtLp",
+    tables: {
+      residential: "residential_listings_public", commercial: "commercial_listings_public",
+      hotels: "hotel_listings_public", hospitals: "hospital_listings_public",
+      schools: "school_listings_public", universities: "university_listings_public",
+      colleges: "college_listings_public",
+    },
+  },
+};
+
+export function portalPublicRecordSource(listingUrl: string): { url: string; key: string } | null {
+  let u: URL;
+  try { u = new URL(listingUrl); } catch { return null; }
+  if (u.protocol !== "https:") return null;
+  const cfg = PORTAL_PUBLIC_RECORDS[u.hostname.replace(/^www\./, "")];
+  const m = u.pathname.match(/^\/listing\/([a-z]+)\/([0-9a-f-]{36})\/?$/i);
+  const table = m ? cfg?.tables[m[1].toLowerCase()] : undefined;
+  if (!cfg || !m || !table) return null;
+  return { url: `${cfg.base}${table}?id=eq.${m[2]}&select=id,title,description,status`, key: cfg.key };
+}
+
+/** A portal's own public record is proof only when it is published and carries this post's reference. */
+export function assessPortalPublicRecord(record: unknown, envelope: { ad_uid?: string | null }): { live: boolean; reason: string } {
+  const r = record as { status?: unknown; title?: unknown; description?: unknown } | null;
+  if (!r) return { live: false, reason: "public_record_not_found" };
+  if (r.status !== "published") return { live: false, reason: "public_record_not_published" };
+  const uid = envelope.ad_uid?.trim();
+  const text = `${typeof r.title === "string" ? r.title : ""}\n${typeof r.description === "string" ? r.description : ""}`;
+  if (!uid || !text.includes(uid)) return { live: false, reason: "public_record_identity_missing" };
+  return { live: true, reason: "public_record_verified" };
 }
 
 ```
@@ -3728,7 +3960,7 @@ same-host live proof where public. Delivery of this file is not adoption proof.
 
 ## A. Watched-group continuity (mandatory)
 
-- Run reader bundle 699fd530 or newer. On wake/reconnect, capture every enabled,
+- Run reader bundle 1211270a or newer. On wake/reconnect, capture every enabled,
   consent-confirmed watched-group post since the saved checkpoint (48-hour bounded
   WhatsApp history), hold posts until the watch list loads, and upload until signed
   Command Center acknowledgement. Never drop backlog or treat connected as capture proof.
