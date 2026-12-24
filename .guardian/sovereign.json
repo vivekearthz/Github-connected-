@@ -106,7 +106,7 @@
       ],
       "envKeys": [
         "REPUBLISH_HOOK_URL",
-        "GITHUB_API_KEY"
+        "GITHUB_PAT"
       ],
       "notes": "When no hook exists, GitHub Actions on the slave repository can rebuild and deploy the static/worker bundle to any host."
     },
@@ -122,17 +122,15 @@
       "notes": "The build output is standard; no Lovable-only runtime API is used at render time."
     },
     "connectors": {
-      "sovereignPrimary": "direct_provider_apis_via_master",
+      "sovereignPrimary": "direct_provider_apis_owner_vault",
       "ladder": [
-        "master_connector_relay",
-        "direct_api_keys",
-        "lovable_connectors"
+        "owner_database_vault",
+        "hosting_environment_key"
       ],
       "envKeys": [
-        "MASTER_SYNC_SECRET",
-        "GITHUB_API_KEY"
+        "GITHUB_PAT"
       ],
-      "notes": "GitHub access already flows through a portable API key header."
+      "notes": "Drive and GitHub call the providers directly with credentials held in the owner's database vault; no Lovable connection is in the path."
     }
   }
 }
