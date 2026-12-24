@@ -1,3 +1,493 @@
+# MASTER PATCH v120 — AMD full review, Lovable for hosting only, investor enquiries (TOPMOST)
+
+Signed delivery of this file is not installation. Read it, apply it, republish and send the signed ack with live proof.
+
+## 1. The top rules, copied exactly
+Put these three lines FIRST in your portal's own rulebook (top of the root AGENTS.md / project
+knowledge and first under Core in project memory), in this order:
+
+"TOPMOST RULE #1 (owner 2026-12-23, all Innovexsis portals): every task except UI/UX design is sent to the ranked specialist provider for that kind of work; Lovable does UI/UX design only."
+"TOPMOST RULE #2 (owner 2026-12-24, all Innovexsis portals): every non-UI change goes to NVIDIA first; then AMD, a full production reviewer and not a prototype tool, reviews NVIDIA's response; never both at the same time."
+"TOPMOST RULE #3 (owner 2026-12-24, all Innovexsis portals): Lovable credits are spent only on UI/UX design and hosting; everything else, all processing included, goes to ranked specialist providers, and database, sign-in, sign-out, check-in, check-out, service use and payments talk directly to the portal's own providers."
+
+## 2. NVIDIA first, then AMD reviews NVIDIA's response
+- Step 1: send the full changed code to NVIDIA and wait for its complete answer.
+- Step 2: send that answer with the same code to AMD, which checks NVIDIA's work and the code.
+- Never send both at the same time. This replaces any earlier "best-benchmarked first" order.
+  Accept an automatic fix only after both complete reports and a full passing test run.
+- Use your own AMD key, or Command Center's signed AI access with task "code.review".
+- Never send secrets, key values or private, legal, health, payment or identity data to AMD.
+- If AMD is unreachable or refuses the key, say so to the owner and hold automatic fixes.
+  Never report an AMD review that did not happen.
+
+## 3. Lovable credits for UI/UX design and hosting only
+- All processing, at build time and while the portal runs (AI calls, research, analysis, code,
+  data work, scheduled and background jobs), goes to specialist providers picked by the shared
+  ranking. Keep paid Lovable AI switched off; never fall back to it.
+- Data, accounts, sign-in and sign-out: your own database project and your own sign-in client.
+- Check-in, check-out, service use and payments: your own server code calling your own payment
+  provider, confirming the amount and status from the provider before unlocking anything.
+- Email, AI, storage, scheduled jobs and connectors: your own provider accounts. Customer
+  WhatsApp still goes only through Command Center's signed shared sender.
+- Report each area separately as direct, still on Lovable, or not tested, from the running
+  configuration. Never claim full independence while one area remains.
+- Move data only with a rehearsed, owner-confirmed switch. Keep old records intact.
+
+## 4. Investor enquiries
+- Add an "Investor enquiries" link in your footer and contact page to
+  https://command.innovexsis.com/investor-enquiry?portal=<your portal_key>
+  It needs no code or key. Command Center alerts the owner's two WhatsApp numbers and three
+  mailboxes, so do not send your own duplicate owner alert.
+- If you keep your own investor form, submit it to the signed POST /api/public/portal/enquiry
+  with interest "Investor enquiry" and sourceChannel "investor_enquiry", keeping consent.
+- To confirm receipt: signed POST /api/public/portal/investor-enquiries with
+  {"portal_key": "...", "signed_at": "<now, ISO>"}. It returns request ids and times only.
+
+## 5. Enquiry delivery without false "interrupted" results
+- Store the exact request body before sending. After a timeout or lost answer, resend that same
+  body unchanged: same requestId, verifiedAt and consentAt. A new timestamp is refused as a
+  different enquiry.
+- Wait at least 15 seconds for Command Center. {"success": true} means the enquiry is saved.
+- No email or WhatsApp codes on enquiry forms, and never label a submitted email verified.
+
+## 6. Proof
+Your signed ack states that the three lines in section 1 are the first rules of your rulebook,
+copied exactly, and lists the AMD review result, each independence area and your investor link.
+An ack without these is not counted.
+
+## Carried forward from v119
+# Fleet Patch v119 — specialists do everything except UI/UX design (23 Dec 2026)
+
+Apply inside your own code; do not overwrite unrelated custom code. Receipt of this file is
+not installation: republish and send the signed ack with live proof.
+
+The owner has tightened the specialist-first rule. It replaces every earlier wording that left
+"final implementation" or any other non-design work with Lovable.
+
+## 1. The rule, copied exactly
+Put this line FIRST in your portal's own rulebook (the top of the root AGENTS.md / project
+knowledge and the first line under Core in project memory), above every other rule:
+
+"TOPMOST RULE #1 (owner 2026-12-23, all Innovexsis portals): every task except UI/UX design is sent to the ranked specialist provider for that kind of work; Lovable does UI/UX design only."
+
+## 2. What it means in practice
+- Sent to specialists: search, research, analysis, SEO, audits, content and copy drafting,
+  coding, debugging, code review, data work, security review, test writing and planning.
+- Kept with Lovable: UI/UX design only — layout, look, wording placement on screens and the
+  visual check of a screen.
+- Pick the specialist by the shared ranking for that kind of work (benchmark + health ranked,
+  free providers first, as published in the shared model registry). Send to the next ranked
+  provider when the first is unavailable; do not fall back to Lovable for non-design work.
+- Use your portal's own provider keys and routing. No new paid plan is authorised by this rule.
+
+## 3. Safety that does not change
+- Review every specialist answer before it is used; reject unsafe, wrong or unsupported parts.
+- Never send secrets, key values or private customer data to a provider.
+- Security, consent, tenant isolation, payment proof and tests are never weakened to save credits.
+- Saving is reported only from measured readings. The rule lowers how much work Lovable does;
+  it cannot make Lovable chat itself free.
+
+## 4. Proof
+Your signed ack states that the line in section 1 is the first rule of your rulebook, copied
+exactly. An ack without it is not counted.
+
+## Carried forward from v118
+# Fleet Patch v118 — company registration number on every portal (23 Dec 2026)
+
+Apply inside your own code; do not overwrite unrelated custom code. Receipt of this file is
+not installation: republish and send the signed ack with live proof.
+
+The owner has supplied the real registration number of Innovexsis Consulting LLP.
+This replaces the v117 line "No registration number is shown until Command Center publishes the real one".
+
+## 1. Company footer
+Add one visible line to the v117 company footer on every public page, directly under the company name:
+- "LLPIN: ACX-4212"
+Copy it exactly, with the hyphen and no spaces. Never print any other registration number,
+a CIN, a GST number or a placeholder beside it.
+
+## 2. Ownership details for search engines
+In the Organization entry of the v117 JSON-LD block add:
+
+```json
+"identifier": { "@type": "PropertyValue", "propertyID": "LLPIN", "value": "ACX-4212" }
+```
+
+Change nothing else in that block. Still no star rating, review count or price.
+
+## 3. Proof
+Your live homepage shows the line "LLPIN: ACX-4212" as page text, and the same
+value appears once in the JSON-LD. Command Center reads the live page; a signed ack without
+the line on the live site is not counted.
+
+## Carried forward from v117
+# Fleet Patch v117 — one company identity, honest reviews, next offers and search readiness (23 Dec 2026)
+
+Apply inside your own code; do not overwrite unrelated custom code. Receipt of this file is
+not installation: republish and send the signed ack with live proof.
+
+Every public portal shows who operates it, tells search engines the same thing, asks every
+customer for an honest review in the same way, and offers the next useful Innovexsis service.
+Command Center reads each live site every three days and scores it; nothing is taken on trust.
+
+## 1. Company footer on every public page
+Show, in visible page text (not only inside a script):
+- "<Portal name> — an official platform by Innovexsis Consulting LLP", the company name linked to https://www.innovexsis.com
+- Registered office: 102, Orchid Business Park, Sector 48, Sohna Road, Gurgaon, Haryana 122018, India
+- Email director@innovexsis.com
+- Links: "Rate us on Trustpilot" (your row below), "Check this site on ScamAdviser" (your row below), "Privacy" (https://www.innovexsis.com/privacy)
+- Spell the company exactly "Innovexsis Consulting LLP" (double s). Never "Innovexis".
+- No registration number is shown until Command Center publishes the real one. Never print a placeholder.
+- Phone numbers keep the existing rules: none in social posts; contact blocks come from the shared brand kit.
+
+## 2. Ownership details for search engines
+Put one JSON-LD block in the head of every public page with two entries: the company
+(Organization, id https://www.innovexsis.com/#organization) and your portal as its service, using
+the type in your row. Example for Dare to Law — replace only the second entry with your own
+name, address and type:
+
+```json
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "Organization",
+      "@id": "https://www.innovexsis.com/#organization",
+      "name": "Innovexsis Consulting LLP",
+      "url": "https://www.innovexsis.com",
+      "telephone": "+919717220498",
+      "email": "director@innovexsis.com",
+      "address": {
+        "@type": "PostalAddress",
+        "streetAddress": "102, Orchid Business Park, Sector 48, Sohna Road",
+        "addressLocality": "Gurgaon",
+        "addressRegion": "Haryana",
+        "postalCode": "122018",
+        "addressCountry": "IN"
+      },
+      "sameAs": [
+        "https://www.linkedin.com/company/innovexsis-consulting"
+      ],
+      "identifier": {
+        "@type": "PropertyValue",
+        "propertyID": "LLPIN",
+        "value": "ACX-4212"
+      }
+    },
+    {
+      "@type": "LegalService",
+      "@id": "https://daretolaw.com/#service",
+      "name": "Dare to Law",
+      "url": "https://daretolaw.com",
+      "description": "Indian legal answers and advocate-reviewed documents.",
+      "provider": {
+        "@id": "https://www.innovexsis.com/#organization"
+      }
+    }
+  ]
+}
+```
+
+- Never add a star rating, review count or price range to this block. Search engines do not
+  accept a business marking up its own third-party reviews, and an invented figure risks a penalty.
+- Keep your existing per-page title, description and self-referencing canonical (v50).
+
+## 3. Your row
+| Portal | Address | Type | Review link | Site-check link | Next offer to show |
+| --- | --- | --- | --- | --- | --- |
+| mypropey | https://mypropey.com | RealEstateAgent | https://www.trustpilot.com/evaluate/mypropey.com | https://www.scamadviser.com/check-website/mypropey.com | Dare to Law — https://daretolaw.com |
+| pahlastep | https://pahlastep.com | OnlineBusiness | https://www.trustpilot.com/evaluate/pahlastep.com | https://www.scamadviser.com/check-website/pahlastep.com | Debug My Software — https://debugmysoftware.com |
+| alternatevisa | https://alternatevisa.com | WebSite | https://www.trustpilot.com/evaluate/alternatevisa.com | https://www.scamadviser.com/check-website/alternatevisa.com | none |
+| daretolaw | https://daretolaw.com | LegalService | https://www.trustpilot.com/evaluate/daretolaw.com | https://www.scamadviser.com/check-website/daretolaw.com | Comverse — https://innovexsis.com/products/whatsapp |
+| socialbooster | https://socialbooster.innovexsis.com | SoftwareApplication | https://www.trustpilot.com/evaluate/innovexsis.com | https://www.scamadviser.com/check-website/innovexsis.com | none |
+| bella-studio | https://aipresenter.innovexsis.com | SoftwareApplication | https://www.trustpilot.com/evaluate/innovexsis.com | https://www.scamadviser.com/check-website/innovexsis.com | none |
+| job-apply | https://verifiedjobs.innovexsis.com | WebSite | https://www.trustpilot.com/evaluate/innovexsis.com | https://www.scamadviser.com/check-website/innovexsis.com | none |
+| debug-portal | https://debugmysoftware.com | SoftwareApplication | https://www.trustpilot.com/evaluate/debugmysoftware.com | https://www.scamadviser.com/check-website/debugmysoftware.com | Innovexsis Marketing — https://www.innovexsis.com |
+| singlecompanion | https://singlecompanion.com | WebSite | https://www.trustpilot.com/evaluate/singlecompanion.com | https://www.scamadviser.com/check-website/singlecompanion.com | none |
+| referearn | https://referearn.innovexsis.com | WebSite | https://www.trustpilot.com/evaluate/innovexsis.com | https://www.scamadviser.com/check-website/innovexsis.com | AlternateVisa — https://alternatevisa.com |
+| orbit | https://martech.innovexsis.com | ProfessionalService | https://www.trustpilot.com/evaluate/innovexsis.com | https://www.scamadviser.com/check-website/innovexsis.com | none |
+| consulting | https://www.innovexsis.com | ProfessionalService | https://www.trustpilot.com/evaluate/innovexsis.com | https://www.scamadviser.com/check-website/innovexsis.com | Innovaxis Invoice — https://invoice.innovexsis.com; Sentinel — https://innovexsis.com/products/spendguard |
+| invoice | https://invoice.innovexsis.com | SoftwareApplication | https://www.trustpilot.com/evaluate/innovexsis.com | https://www.scamadviser.com/check-website/innovexsis.com | Corporate Advisory — https://corporate.innovexsis.com |
+
+Sub-sites of innovexsis.com share the company's review profile. The Google review link for
+every portal is https://search.google.com/local/writereview?placeid=ChIJMYYj2UgZDTkRW-s-hR2fIQ4.
+
+## 4. Customer score and review request (no gating)
+After a completed order or a finished free tool, show a small 1–5 score prompt that can be
+dismissed. Then, for EVERY score:
+1. Show the same two buttons: "Review on Trustpilot" and "Review on Google".
+2. Send the score from your server, signed with your normal portal sync key (header
+   X-Sync-Signature), to https://command.innovexsis.com/api/public/portal/trust-pulse:
+   {"portal_key":"<your key>","score":1-5,"service":"<what was completed>","comment":"<optional>","reply_email":"<optional, only if the customer typed it>","signed_at":"<ISO time, within five minutes>"}
+   The reply carries review_links and next_steps; use them rather than hard-coding.
+3. For a score of 1–3, additionally show "Tell us what went wrong" with an optional comment and
+   email. Command Center alerts director@innovexsis.com. The review buttons stay visible.
+
+Never: hide the review buttons from low scores, offer anything in return for a review, ask for
+a particular rating, write or post a review yourself, or ask staff, friends or family to
+review. Google and Trustpilot remove reviews collected that way and can restrict the profile.
+Do not store the score in your own database beyond what you need to avoid asking twice.
+
+## 5. Next offer (cross-sell)
+On the confirmation screen, after the review buttons, show at most one "You may also need"
+card: the first entry of next_steps, or your row above. Journeys:
+- **Property and legal:** MyPropey (https://mypropey.com) → TrustCheck (no page yet — do not link) → Dare to Law (https://daretolaw.com) → Comverse (https://innovexsis.com/products/whatsapp) → Pulse (https://innovexsis.com/products/social)
+- **Founders and business buyers:** PahlaStep (https://pahlastep.com) → Debug My Software (https://debugmysoftware.com) → Innovexsis Marketing (https://www.innovexsis.com) → Innovaxis Invoice (https://invoice.innovexsis.com) → Corporate Advisory (https://corporate.innovexsis.com)
+- **AI cost control:** Innovexsis Marketing (https://www.innovexsis.com) → Sentinel (https://innovexsis.com/products/spendguard) → Ledger (https://innovexsis.com/products/outcomeos)
+- **Careers:** SkillSync (https://innovexsis.com/skillsync) → Interview Copilot (https://innovexsis.com/interview-copilot) → ReferEarn (https://referearn.innovexsis.com) → AlternateVisa (https://alternatevisa.com)
+- A product with no live page is never linked or advertised: TrustCheck, Samadhan-UPI, GovSchemeOS.
+- No price is shown on another portal's card; link to that portal's own page.
+- Property rules from v114 stay: no checkout, fee or escrow wording on a property listing.
+
+## 6. Search readiness Command Center checks on your live site
+- The home page answers over https and carries no no-index mark.
+- /robots.txt is a real text file and does not block the whole site.
+- /sitemap.xml is a real page list (urlset or sitemapindex) of your public pages.
+- Sections 1 and 2 are visible in the served page (server-rendered, not added only after the
+  page loads in a browser).
+IndexNow and sitemap submission continue from Command Center's existing run; build no second
+submitter and no nightly GitHub job for it.
+
+## 7. What must never happen
+- No invented reviews, ratings, customer counts, awards or registration numbers.
+- No pages written only to catch a search phrase with no real content behind them.
+- No promise of a ranking position to anyone.
+- No customer phone number or name sent to Command Center in the score message.
+
+## Carried forward from v116
+# Fleet Patch v116 — one posting strategy for every portal, and four further Antigravity uses (22 Dec 2026)
+
+Apply inside your own code; do not overwrite unrelated custom code. Receipt of this file is
+not installation: republish and send the signed ack with live proof.
+
+v115 gave every portal its rollout shape. This release gives every portal the same content
+strategy and records four further uses of Antigravity. No safety rule from v115 is relaxed.
+
+## 1. Posting themes (every portal, both publishers)
+Each daily run writes two posts for one product. Post one and post two follow that product's
+line below, and the product's rule is checked by fixed code before anything is scheduled.
+
+| Product key | Post one | Post two | Rule that is enforced | Publisher |
+| --- | --- | --- | --- | --- |
+| mypropey | one practical tip for a home buyer | one practical tip for an owner or renter | Never mention online checkout, booking amounts or fees for property. | Command Center |
+| pahlastep | how a seller lists and presents a business or asset | how a buyer enquires about and assesses one | No promises about returns or valuations. | Command Center |
+| alternatevisa | one visa alternative explained simply | one job-search habit | General information only; no promise of an approval or a job. | Command Center |
+| daretolaw | one everyday legal right explained in two sentences | how to prepare before speaking to a lawyer | Information only; no promise about the outcome of a case. | Command Center |
+| debug-portal | one debugging habit | one common software error explained in plain words | No performance numbers. | Command Center |
+| singlecompanion | a gentle wellbeing prompt | a small idea for feeling connected | No health claims and no pressure wording. | Command Center |
+| socialbooster | one habit for steady, honest social posting | how to plan a week of posts | No follower or reach promises. | SocialBooster |
+| orbit | one marketing habit for a small team | how to review what worked last week | No growth promises. | SocialBooster |
+| consulting | one question to ask before starting a software project | how to write a clear brief | No delivery-time or cost promises. | SocialBooster |
+| job-apply | one job-application habit | one way to check a job post is genuine | Job posts are about jobs only, never property. | SocialBooster |
+| referearn | one referral habit | how to introduce someone well | No earnings promises. | SocialBooster |
+| bella-studio | one presenting tip | one video-script tip | No invented results. | SocialBooster |
+| viberoom | one styling idea | one shared-plan idea | Adult audience; no legal advice. | SocialBooster |
+| grantgenius | one grant-readiness habit | one common application mistake | No funding promises. | SocialBooster |
+| innovaxis-invoice | one invoicing habit | one GST record-keeping habit | No tax advice. | SocialBooster |
+
+- A product with no line here writes one real benefit per post and keeps every v115 check.
+- A post that breaks its product's rule is refused with the reason; the writer may fix that
+  one reason once and send again.
+- Themes change only in Command Center's theme list; portals do not keep their own copy.
+
+## 2. What each kind of portal does
+- **Shape A portals (the default):** build nothing. Keep the product page, brand-kit entry and
+  campaign picture correct. Your themes above are applied by whichever publisher posts for you.
+- **SocialBooster (Shape B):** add the theme lines for the products it publishes to its own
+  Antigravity automation message, and refuse a post that breaks its product's rule in the same
+  fixed check step as the v115 checks. Channels stay facebook, bluesky, telegram, discord.
+  Products that are still missing a brand-kit entry (name, secure product page, campaign
+  picture) are added there first; until then nothing is posted for them.
+- **Command Center (Shape B):** enforces the rules above for the products it publishes on
+  LinkedIn and Pinterest. Built and checked on 22 December 2026.
+
+## 3. Four further Antigravity uses (hosted by Command Center; portals build nothing)
+All four use Command Center's own delivery key and the v115 signature rules, at
+https://command.innovexsis.com/api/public/hooks/antigravity-work. Antigravity hands in text only. It cannot publish a page, change a site, set
+a time or send a message.
+
+| Use | What is handed in | Fixed checks | What happens |
+| --- | --- | --- | --- |
+| Weekly article draft | Title, description, plain-text sections | Same link, contact, number and promise checks as a post; no markup; at least 500 words; the product's rule | Saved unpublished. The existing weekly editor check (score 80 or more) decides. One waiting draft per portal |
+| Read-only site check | Addresses seen failing (at most 8) | Only secure addresses on the portal's own verified site; redirects off the site are not followed | Recorded as a finding only when Command Center's own read fails too |
+| Repair brief | A paste-ready brief for a portal with no repository | Names the portal and the current release, carries the release address, no key shapes, no outside links | Stored for the owner to paste; a built-in brief is always available |
+| Listing headline | One headline per listing (at most 80 characters) | No number that is not in the listing, no contact, link, promise or pressure wording | Replaces only the first line of an unsent, already cleaned listing |
+
+- Site checks are read-only: GET requests only, no sign-in, no form, no change to any portal.
+- A portal that wants any of these for its own site asks Command Center; it does not build a
+  second receiver.
+
+## 4. Listings with no details
+A group post that has nothing left after names and phone numbers are removed is closed and is
+never published as a bare headline with the contact block. Receivers should also refuse a
+listing whose body is empty.
+
+## 5. What must still never happen
+- No direct posting by Antigravity or any agent browser. No automated likes, comments or direct
+  messages.
+- No key, token or credential in chat, logs, reports, files or replies.
+- No article published without the editor check. No finding recorded without Command Center's
+  own read. No headline that adds a fact.
+- This adds no hourly job on any portal.
+
+## Carried forward from v115
+# Fleet Patch v115 — Antigravity daily autoposting for every portal (22 Dec 2026)
+
+Apply inside your own code; do not overwrite unrelated custom code. Receipt of this file is
+not installation: republish and send the signed ack with live proof.
+
+Source: SocialBooster built and proved a workflow in which Google Antigravity writes social
+posts every day and the portal checks, schedules, publishes and reports on them with no human
+step. This release rolls it out. Do not weaken any safety rule to make a rollout easier.
+
+## 1. Your rollout shape (recorded here; this file is your assignment)
+
+- **Shape A, central (default):** you build nothing. A central publisher posts for you. You
+  only keep your product page, brand-kit entry and campaign picture correct.
+- **Shape B, per portal:** only a portal that owns its own social accounts builds the receiver
+  in sections 2 to 7, with its own Antigravity automation and its own delivery key.
+- Never run both shapes for the same product on the same social account: that double-posts.
+
+| Portal | Shape | Who publishes | Where |
+| --- | --- | --- | --- |
+| SocialBooster | B (built, proven) | SocialBooster | Facebook, Bluesky, Telegram, Discord — product keys in section 8 |
+| Command Center | B (built 22 Dec) | Command Center | LinkedIn (both accounts) and Pinterest — keys mypropey, pahlastep, alternatevisa, daretolaw, debug-portal, singlecompanion |
+| MyPropey | A | Command Center | LinkedIn, Pinterest |
+| PahlaStep | A | Command Center | LinkedIn, Pinterest |
+| AlternateVisa (Kimi Search) | A | Command Center | LinkedIn, Pinterest |
+| Dare to Law | A | Command Center | LinkedIn, Pinterest |
+| Debug Portal | A | Command Center | LinkedIn, Pinterest |
+| Singlecompanion | A | Command Center | LinkedIn, Pinterest |
+| Every other portal (Job Apply, Bella Studio, ReferEarn, Innovexsis Orbit, VibeRoom, GrantGenius, Innovaxis Invoice, Email Google Buddy and all internal copies) | A | SocialBooster, once the product has a brand-kit entry there | SocialBooster's channels |
+
+Command Center never posts Antigravity drafts on Facebook, Bluesky, Telegram or Discord; those
+accounts belong to SocialBooster's path. A Shape A portal must not build a receiver, must not
+create a delivery key and must not start its own Antigravity automation.
+
+What a Shape A portal does now:
+1. Confirm your product page is secure (https) on your own domain and loads.
+2. Confirm your brand-kit entry (name, product page, campaign picture) is correct.
+3. Report in your signed ack: shape A, product page address, picture present yes/no.
+
+## 2. The contract (Shape B only — implement exactly)
+
+POST https://<portal custom domain>/api/public/hooks/antigravity-drafts
+
+- Header x-drafts-signature: HMAC-SHA256, lowercase hex, of the exact raw request body, keyed
+  with that portal's own delivery key. An optional sha256= prefix is accepted.
+- Body, JSON, under 60 KB:
+  {"signed_at":"2026-12-22T14:30:00Z","product":"career-os","channels":["facebook","bluesky"],"drafts":["First post wording","Second post wording"]}
+- signed_at must be within five minutes of the portal's clock, otherwise 401.
+- product is a brand-kit key. channels is optional; without it every connected channel is used.
+- 1 to 10 drafts, each 40 to 3000 characters of wording.
+- The delivery cannot carry a send time, an approval flag or a direct-send instruction. Unknown
+  fields are ignored.
+- Compare signatures in constant time. With no key saved, or a key under 20 characters, refuse
+  every delivery. Unsigned, stale and wrongly signed requests get 401 and change nothing.
+- Reply: saved, scheduled_automatically, held_for_review, last_run, and per draft the problems
+  found and what happened on each channel.
+
+## 3. Checks every draft must pass (fixed rules, not AI opinion)
+
+A draft that fails any of these is refused and the reply says why:
+1. Length within limits after links are removed.
+2. No insecure (http://) link. No link to any site except that product's own page and
+   Innovexsis Consulting.
+3. No banned phrase from the shared safety list. No guarantee, invented number or pressure tactic.
+4. No email address in the wording. A phone number is replaced by the approved contact link.
+5. Any link in the draft is removed; the portal adds its own tracked product link
+   (utm_source=<channel>&utm_medium=social&utm_campaign=app-<product>).
+6. The required disclaimer is added for immigration and similar regulated wording.
+7. The contact block comes from the shared brand-kit formatter and is never written by AI.
+8. The post is fitted to each channel's length with the shared caption builder, and the exact
+   product-link and phone-masking checks run after fitting.
+9. Every post carries the product's own picture; a post with no matching picture is not sent.
+
+## 4. Automatic approval
+
+- A post that passes section 3 is approved by the same function a human click would call: it
+  re-checks that the channel is connected and the destination is valid, then queues it. A signed
+  sender must never bypass that function or send directly.
+- Allowance: at most two automatic posts per channel per daily run. Extras take the next days,
+  up to 30 days ahead. Beyond that they are held.
+- Duplicates: key each saved post by wording hash, product and channel, so a repeated delivery
+  saves nothing twice.
+- Held posts: anything that fails, or whose channel is not connected, stays unposted in a review
+  list with its reason. Every later delivery retries all held posts.
+- Off switch: one saved setting returns the portal to manual approval. Default is on.
+- A failure inside automatic approval leaves every post safely held; it never sends.
+
+## 5. Schedule
+
+- Antigravity automation: every day at 8:00 PM India time, two posts for one product, rotating
+  through the product list by day of year.
+- Portal publish run: once a day inside 9:30 to 9:59 PM India time (SocialBooster 9:48 PM,
+  Command Center 9:35 PM). No hourly schedules; add no new job when an existing publisher can
+  carry the run.
+- Scheduled jobs call the portal's custom domain with the private scheduler credential, never a
+  hosting-provider address and never a publishable key.
+
+## 6. Reports to the owner
+
+- One short email per delivery: how many were scheduled, how many were held and where to look.
+- One daily report after the publish run with a section for these posts: posted (with a link to
+  each post where the network gives one), scheduled, held, not sent, and "Nothing needs your
+  attention" only when held and not-sent are both zero.
+- Reports go to the owner inbox on record, from the portal's own verified sending domain. Escape
+  every stored value. Never include keys, tokens or provider error detail.
+- A failed report never undoes or blocks a post.
+
+## 7. Antigravity setup per sender (Shape B only)
+
+1. Antigravity: Settings → Environments → + Add variable (a variable, not a network secret,
+   because the script must read it to sign). SocialBooster: SOCIALBOOSTER_DRAFTS_SECRET.
+   Command Center: COMMAND_CENTER_DRAFTS_SECRET. Another Shape B portal uses its own name and key.
+2. The key is generated in the portal's secure form, pasted once into Antigravity and never
+   shown in chat, logs or files.
+3. Each new Antigravity conversation starts with an empty workspace, so the automation prompt
+   must be self-contained: it recreates the sender script every run.
+4. The automation message is copied from the publishing portal's own screen (Command Center:
+   /antigravity). It writes two posts of 60 to 600 characters with no links, phone numbers,
+   email addresses, hashtags, guarantees, invented numbers or pressure tactics, signs the body
+   and sends it. If a draft is refused it rewrites that draft once for the stated reason only.
+
+## 8. Product keys
+
+- SocialBooster accepts: parent, career-os, trustcheck, filing-shield, verified-living,
+  flex-workspace, green-route, gulf-bridge, return-ready, relocation, h1b-pivot, decisionos.
+- Command Center accepts: mypropey, pahlastep, alternatevisa, daretolaw, debug-portal,
+  singlecompanion.
+- A new product needs a brand-kit entry (name, own secure page, campaign picture) before it can
+  be delivered; an unknown key is refused with the list of valid keys.
+
+## 9. Acceptance tests (Shape B portals, before "done")
+
+1. Unsigned, stale (over five minutes) and wrongly signed deliveries return 401 and save nothing.
+2. A draft with a foreign link, an http:// link, an email address or a guarantee is refused with its reason.
+3. A clean draft to a connected channel is scheduled automatically and appears in the queue.
+4. A clean draft to an unconnected channel is held with its reason and never posted.
+5. A third post for one channel on the same day is booked for the next day.
+6. The same delivery sent twice saves nothing the second time.
+7. One real post per connected channel is published and read back from the network with the
+   picture, the tracked product link and the contact block.
+8. The per-delivery email and the daily report arrive in the owner inbox.
+9. Test posts that must not go public are cancelled before the publish run.
+Report each item as passed, failed or not tested. HTTP acceptance alone is not a pass; item 7
+needs a read-back from the network itself.
+
+## 10. Rules that must not be relaxed
+
+- No key, token or credential in chat, logs, reports, files or replies. Portals do not share
+  delivery keys; Command Center passes guidance, never raw credentials.
+- No direct posting by Antigravity or any agent browser. No automated likes, comments or direct
+  messages.
+- No text-only post when the product picture is missing. No replay of a send whose outcome is
+  unknown.
+- Customer workspaces never use the owner's AI accounts or social accounts through this path; it
+  is for the owner workspace only.
+- Hosting and existing schedules stay as they are; this adds no hourly job.
+
+## Carried forward from v114
 # Fleet Patch v114 — No online property checkout, reference-date price guard & live WA approvals (21 Dec 2026)
 
 Apply inside your own code; do not overwrite unrelated custom code. Receipt of this file is
@@ -589,7 +1079,7 @@ export type CodingBenchmark = {
   healthy: boolean;
 };
 
-/** Minimum samples per provider before a ranking may decide the first reviewer. */
+/** Minimum samples per provider before its model may take part in a review. */
 export const MIN_BENCHMARK_SAMPLES = 3;
 
 export type ReviewOrder =
@@ -597,8 +1087,8 @@ export type ReviewOrder =
   | { ok: false; reason: string };
 
 /**
- * Pick the first reviewer (sender) and the cross-validator from a fresh coding benchmark.
- * Quality decides; latency only breaks near-ties (within 0.25), so one slow reply cannot demote a model.
+ * Owner 2026-12-24: the order is fixed and sequential. NVIDIA is sent the work first; AMD then reviews
+ * NVIDIA's response. The benchmark only picks each provider's best healthy model.
  */
 export function pickReviewOrder(benchmarks: CodingBenchmark[]): ReviewOrder {
   const best = (p: ReviewProvider) =>
@@ -610,9 +1100,7 @@ export function pickReviewOrder(benchmarks: CodingBenchmark[]): ReviewOrder {
   if (!amd || !nvidia) {
     return { ok: false, reason: `benchmark incomplete: need a healthy ${MIN_BENCHMARK_SAMPLES}-sample result from both AMD and NVIDIA` };
   }
-  const diff = amd.quality - nvidia.quality;
-  const amdFirst = Math.abs(diff) <= 0.25 ? amd.medianLatencyMs < nvidia.medianLatencyMs : diff > 0;
-  return amdFirst ? { ok: true, first: amd, second: nvidia } : { ok: true, first: nvidia, second: amd };
+  return { ok: true, first: nvidia, second: amd };
 }
 
 export type ReviewReport = {
@@ -640,7 +1128,7 @@ export function implementationGate(scope: string[], reports: ReviewReport[]): Im
   if (scope.length === 0 || scope.some(path => !path.trim())) reasons.push("review scope is empty");
   const originator = reports.find(report => report.role === "originator");
   const reviewer = reports.find(report => report.role === "reviewer");
-  if (!originator || !reviewer || originator.provider === reviewer.provider) reasons.push("independent originator and reviewer required");
+  if (originator?.provider !== "nvidia" || reviewer?.provider !== "amd") reasons.push("NVIDIA must answer first and AMD must review NVIDIA's response");
   const candidate = originator?.candidateCommit;
   if (!candidate?.trim() || reviewer?.candidateCommit !== candidate) reasons.push("reports must bind to the same candidate commit");
   for (const p of ["amd", "nvidia"] as const) {
@@ -786,7 +1274,7 @@ export type CodingBenchmark = {
   healthy: boolean;
 };
 
-/** Minimum samples per provider before a ranking may decide the first reviewer. */
+/** Minimum samples per provider before its model may take part in a review. */
 export const MIN_BENCHMARK_SAMPLES = 3;
 
 export type ReviewOrder =
@@ -794,8 +1282,8 @@ export type ReviewOrder =
   | { ok: false; reason: string };
 
 /**
- * Pick the first reviewer (sender) and the cross-validator from a fresh coding benchmark.
- * Quality decides; latency only breaks near-ties (within 0.25), so one slow reply cannot demote a model.
+ * Owner 2026-12-24: the order is fixed and sequential. NVIDIA is sent the work first; AMD then reviews
+ * NVIDIA's response. The benchmark only picks each provider's best healthy model.
  */
 export function pickReviewOrder(benchmarks: CodingBenchmark[]): ReviewOrder {
   const best = (p: ReviewProvider) =>
@@ -807,9 +1295,7 @@ export function pickReviewOrder(benchmarks: CodingBenchmark[]): ReviewOrder {
   if (!amd || !nvidia) {
     return { ok: false, reason: `benchmark incomplete: need a healthy ${MIN_BENCHMARK_SAMPLES}-sample result from both AMD and NVIDIA` };
   }
-  const diff = amd.quality - nvidia.quality;
-  const amdFirst = Math.abs(diff) <= 0.25 ? amd.medianLatencyMs < nvidia.medianLatencyMs : diff > 0;
-  return amdFirst ? { ok: true, first: amd, second: nvidia } : { ok: true, first: nvidia, second: amd };
+  return { ok: true, first: nvidia, second: amd };
 }
 
 export type ReviewReport = {
@@ -837,7 +1323,7 @@ export function implementationGate(scope: string[], reports: ReviewReport[]): Im
   if (scope.length === 0 || scope.some(path => !path.trim())) reasons.push("review scope is empty");
   const originator = reports.find(report => report.role === "originator");
   const reviewer = reports.find(report => report.role === "reviewer");
-  if (!originator || !reviewer || originator.provider === reviewer.provider) reasons.push("independent originator and reviewer required");
+  if (originator?.provider !== "nvidia" || reviewer?.provider !== "amd") reasons.push("NVIDIA must answer first and AMD must review NVIDIA's response");
   const candidate = originator?.candidateCommit;
   if (!candidate?.trim() || reviewer?.candidateCommit !== candidate) reasons.push("reports must bind to the same candidate commit");
   for (const p of ["amd", "nvidia"] as const) {
@@ -899,14 +1385,10 @@ describe("zero-credit independence", () => {
 
 const b = (provider: "amd" | "nvidia", quality: number, latency: number, samples = 3): CodingBenchmark => ({ provider, model: provider, quality, samples, medianLatencyMs: latency, healthy: true });
 
-describe("review order", () => {
-  it("puts the higher-quality model first even when slower", () => {
-    const r = pickReviewOrder([b("amd", 9.6, 9000), b("nvidia", 9.0, 900)]);
-    expect(r.ok && r.first.provider).toBe("amd");
-  });
-  it("uses latency only for near-ties", () => {
-    const r = pickReviewOrder([b("amd", 9.5, 9000), b("nvidia", 9.4, 900)]);
-    expect(r.ok && r.first.provider).toBe("nvidia");
+describe("review order (owner 2026-12-24)", () => {
+  it("sends NVIDIA first and AMD second whatever the benchmark says", () => {
+    const r = pickReviewOrder([b("amd", 9.9, 100), b("nvidia", 8.0, 9000)]);
+    expect(r.ok && [r.first.provider, r.second.provider]).toEqual(["nvidia", "amd"]);
   });
   it("refuses to decide on a one-sample benchmark", () => {
     expect(pickReviewOrder([b("amd", 9.9, 1, 1), b("nvidia", 9, 1)]).ok).toBe(false);
@@ -915,9 +1397,12 @@ describe("review order", () => {
 
 describe("implementation gate", () => {
   const scope = ["a.ts", "b.ts"];
-  const full = (provider: "amd" | "nvidia") => ({ provider, model: provider, filesReviewed: scope, fullTestSuitePassed: true, complete: true, role: provider === "amd" ? "originator" as const : "reviewer" as const, candidateCommit: "candidate-1", testedCommit: "candidate-1", approved: true });
+  const full = (provider: "amd" | "nvidia") => ({ provider, model: provider, filesReviewed: scope, fullTestSuitePassed: true, complete: true, role: provider === "nvidia" ? "originator" as const : "reviewer" as const, candidateCommit: "candidate-1", testedCommit: "candidate-1", approved: true });
   it("allows only after both complete full reports", () => {
     expect(implementationGate(scope, [full("amd"), full("nvidia")]).allowed).toBe(true);
+  });
+  it("blocks AMD answering first with NVIDIA reviewing", () => {
+    expect(implementationGate(scope, [{ ...full("amd"), role: "originator" }, { ...full("nvidia"), role: "reviewer" }]).allowed).toBe(false);
   });
   it("blocks when one provider has not reported", () => {
     expect(implementationGate(scope, [full("nvidia")]).allowed).toBe(false);
@@ -3467,6 +3952,29 @@ export function assessPortalPublicRecord(record: unknown, envelope: { ad_uid?: s
   const text = `${typeof r.title === "string" ? r.title : ""}\n${typeof r.description === "string" ? r.description : ""}`;
   if (!uid || !text.includes(uid)) return { live: false, reason: "public_record_identity_missing" };
   return { live: true, reason: "public_record_verified" };
+}
+
+/**
+ * True when a cleaned listing still says something of its own. A post that was
+ * only a name and a phone number is empty once those are removed; it is never
+ * published as a bare "Business Opportunity" with the contact block.
+ */
+export function groupListingHasDetails(text: string | null | undefined): boolean {
+  const body = String(text ?? "")
+    .replace(/\r\n?/g, "\n")
+    .split(/\n\s*[—–-]{1,3}\s*\n/, 1)[0]
+    ?.trim() ?? "";
+  const lines = body.split("\n");
+  const at = lines.findIndex((l) => /\p{L}/u.test(l));
+  if (at < 0) return false;
+  const headline = lines[at]?.trim() ?? "";
+  const following = lines.slice(at + 1).join("\n").trim();
+  // Sanitation adds a standalone bold headline when the original has no usable
+  // heading. With nothing after it, only that generated headline remains.
+  // Otherwise the first line is listing content too: many genuine adverts are
+  // one paragraph, or put their facts there with only figures on later lines.
+  if (!following && /^\*[^*\n]+\*$/.test(headline)) return false;
+  return (body.match(/\p{L}/gu) ?? []).length >= 30;
 }
 
 ```
