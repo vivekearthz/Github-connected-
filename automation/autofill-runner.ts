@@ -17,6 +17,7 @@ import { join } from "node:path";
 import { randomUUID } from "node:crypto";
 import { runnerLanes } from "./runner-lanes";
 import { requiredAnswerBlockers } from "./submission-safety";
+import { canFinalizeGrant } from "./submission-deadline";
 
 // Self-healing base URL. A workspace move (or a rename) can leave APP_BASE_URL
 // pointing at a host that now answers 3xx instead of serving the API — the
@@ -521,11 +522,22 @@ async function detectFeeGate(page: Page): Promise<number | null> {
   }).catch(() => null);
 }
 
-/** Any visible captcha image still unanswered on the page. */
+/**
+ * A challenge a person must answer: a visible captcha image or checkbox.
+ * The invisible reCAPTCHA badge (v3 / invisible v2) scores the visit by itself
+ * and asks nobody anything, so it is not a blocker.
+ */
 async function detectCaptcha(page: Page): Promise<boolean> {
-  return page.evaluate(() =>
-    Boolean(document.querySelector("img[src*='captcha' i], img[id*='captcha' i], img[alt*='captcha' i], iframe[src*='recaptcha' i], div.g-recaptcha, div[class*='hcaptcha' i]")),
-  ).catch(() => false);
+  return page.evaluate(() => {
+    const seen = (el: Element) => {
+      const r = el.getBoundingClientRect();
+      const st = getComputedStyle(el);
+      return r.width > 20 && r.height > 20 && st.visibility !== "hidden" && st.display !== "none";
+    };
+    const badge = (el: Element) => Boolean(el.closest(".grecaptcha-badge")) || el.getAttribute("data-size") === "invisible";
+    const sel = "img[src*='captcha' i], img[id*='captcha' i], img[alt*='captcha' i], iframe[src*='recaptcha' i], iframe[src*='hcaptcha' i], div.g-recaptcha, div[class*='hcaptcha' i]";
+    return Array.from(document.querySelectorAll(sel)).some((el) => seen(el) && !badge(el));
+  }).catch(() => false);
 }
 
 /** Pull a submission/reference/ARN number off a success page. */
@@ -573,7 +585,8 @@ async function missingRequiredFields(page: Page): Promise<string[]> {
 }
 
 /** Activate the final Submit control and wait for the portal to settle. */
-async function clickFinalSubmit(page: Page): Promise<boolean> {
+async function clickFinalSubmit(page: Page, maySubmit?: () => Promise<boolean>): Promise<boolean> {
+  if (maySubmit && !await maySubmit()) return false;
   const clicked = await page.evaluate(() => {
     const wanted = /^(submit|submit application|final submit|apply now|confirm(\s+and\s+submit)?|save\s*&?\s*submit|send application)$/i;
     const loose = /submit|final\s*submit|confirm\s*&?\s*submit/i;
@@ -593,6 +606,7 @@ async function clickFinalSubmit(page: Page): Promise<boolean> {
   if (clicked) {
     await page.waitForLoadState("networkidle", { timeout: 30000 }).catch(() => {});
     await page.waitForTimeout(2500);
+    if (maySubmit && !await maySubmit()) return clicked;
     // Some portals raise a "Confirm / Yes / OK" modal after Submit.
     await page.evaluate(() => {
       const ok = /^(yes|ok|confirm|proceed|submit)$/i;
@@ -616,6 +630,7 @@ async function driveToSubmission(
   page: Page,
   onOtp: () => Promise<string | null>,
   maxRounds = 14,
+  maySubmit?: () => Promise<boolean>,
 ): Promise<{ ok: true; reference: string | null } | { ok: false; blocker: Blocker; detail: string }> {
   let submitAttempts = 0;
   const MAX_SUBMIT_ATTEMPTS = Number(process.env.MAX_SUBMIT_ATTEMPTS ?? 4);
@@ -663,8 +678,9 @@ async function driveToSubmission(
           detail: `Cannot submit — ${missing.length} mandatory field(s) still empty: ${missing.join(", ")}`,
         };
       }
+      if (maySubmit && !await maySubmit()) return { ok: false, blocker: "submit_rejected", detail: "Final submission is blocked: deadline, eligibility or the active session could not be verified." };
       submitAttempts++;
-      const clicked = await clickFinalSubmit(page);
+      const clicked = await clickFinalSubmit(page, maySubmit);
       if (await detectSuccess(page)) {
         return { ok: true, reference: await extractReference(page) };
       }
@@ -890,6 +906,21 @@ async function processJob(job: ClaimResp) {
         });
         return;
       }
+      // Read the official page's own rules before filling anything. Fails
+      // closed: an unreadable answer is retried later, never filled blind.
+      const pageText = await page.evaluate(() => document.body.innerText.slice(0, 20000)).catch(() => "");
+      const check = await fetch(`${APP}/api/public/runner/page-check/${job.session_id}`, {
+        method: "POST", headers: { "content-type": "application/json", "x-runner-secret": SECRET! },
+        body: JSON.stringify({ page_text: pageText, page_url: page.url() }), signal: AbortSignal.timeout(30000),
+      });
+      if (check.status === 409) {
+        console.log(`[${job.session_id}] official page rules this application out — stopped before filling`);
+        return;
+      }
+      // A non-JSON 404 means the portal has not published this check yet; the
+      // final-submission check still guards the application in that case.
+      const unpublished = check.status === 404 && !(check.headers.get("content-type") ?? "").includes("json");
+      if (!check.ok && !unpublished) throw new Error(`page-check ${check.status}`);
       const map = await postJson<{ field_map: FieldEntry[]; file_uploads: FileEntry[] }>(
         `/api/public/runner/map/${job.session_id}`,
         {
@@ -955,7 +986,14 @@ async function processJob(job: ClaimResp) {
       const otp = await waitForOtp(job.session_id, OTP_WAIT_MS);
       await update(job.session_id, { otp_value: null, awaiting_otp: false, current_step: "verifying_otp" });
       return otp;
-    }, 14);
+    }, 14, async () => {
+      try {
+        const permit = await fetch(`${APP}/api/public/runner/submit-check/${job.session_id}`, {
+          method: "POST", headers: { "x-runner-secret": SECRET! }, signal: AbortSignal.timeout(15000),
+        });
+        return permit.ok && canFinalizeGrant(await permit.json());
+      } catch { return false; }
+    });
 
     const shot = await page.screenshot({ fullPage: true });
     if (outcome.ok) {
