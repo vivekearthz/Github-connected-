@@ -64,8 +64,7 @@
         "groq",
         "mistral",
         "huggingface",
-        "pollinations_keyless",
-        "lovable_gateway_only_if_enabled"
+        "pollinations_keyless"
       ],
       "envKeys": [
         "GEMINI_API_KEY",
