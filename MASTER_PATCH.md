@@ -1,3 +1,144 @@
+# MASTER PATCH v121 — WhatsApp "Invalid Key", enquiries that never forward, delivery receipts
+
+Signed delivery of this file is not installation. Apply it, republish and send the signed ack with live proof.
+Checked by Command Center on 28 December 2026.
+
+## 1. WhatsApp "404 Invalid Key" (every portal)
+- The provider's Test and Connect (live) addresses each have their own key. A Test key on the live
+  address, or a live key on the Test address, answers 404 "Invalid Key". Live access is already
+  working on the shared account: do not ask the provider to enable it.
+- A key sent only as "Authorization: Bearer" also fails (404 "Invalid Request"); the provider reads
+  the "api-key" header.
+- Permanent fix: remove every direct provider send from this portal (server code and functions).
+  Send all customer WhatsApp through the signed POST https://command.innovexsis.com/api/public/portal/wa-send.
+  The portal then needs no provider key. Remove a local provider secret only after a real send works.
+- If your WhatsApp sending is switched off while waiting for the shared-sender adapter, finish the
+  adapter (recorded consent, approved Utility template, one stored request ID per send) and switch it on.
+- Never re-send an old message whose outcome is unknown.
+
+## 2. Enquiries saved but never forwarded (every portal)
+- Before the first send, save the exact request body with the enquiry. Forward it straight away,
+  then retry from a stored queue until the result is "accepted" or "refused". Show "saved" until then.
+- A receipt lookup that answers "not_found" means it was never forwarded: send the saved body.
+- Check enquiries saved in the last 7 days this way, keeping their original request IDs and times.
+  List older unforwarded ones for the owner instead of sending them.
+- Keep verificationMethod "portal". No visitor codes, and never label a submitted email verified.
+- Command Center sends the replies and owner alerts for accepted enquiries; do not send duplicates.
+
+```ts
+// src/lib/portal-enquiry-forward.server.ts
+// Portal-side enquiry forwarding, shipped to portals in fleet v121.
+import { createHmac } from "node:crypto";
+
+const CC = "https://command.innovexsis.com/api/public/portal";
+
+function post(path: string, body: string) {
+  const secret = process.env["MASTER_SYNC_SECRET"];
+  if (!secret) throw new Error("MASTER_SYNC_SECRET is not configured");
+  return fetch(CC + path, {
+    method: "POST",
+    body,
+    redirect: "manual",
+    signal: AbortSignal.timeout(15_000),
+    headers: { "Content-Type": "application/json", "X-Sync-Signature": createHmac("sha256", secret).update(body).digest("hex") },
+  });
+}
+
+export type ForwardResult = "accepted" | "retry" | "refused";
+
+/** savedBody is stored with the enquiry before the first send and is resent byte for byte. */
+export async function forwardSavedEnquiry(savedBody: string): Promise<ForwardResult> {
+  try {
+    const response = await post("/enquiry", savedBody);
+    const reply = (await response.json().catch(() => null)) as { success?: boolean; error?: string } | null;
+    if (response.ok && reply?.success === true) return "accepted";
+    // These need a person: a bad form, signature or registration, or a reused request ID.
+    if ([400, 401, 403].includes(response.status) || /already used/i.test(reply?.error ?? "")) return "refused";
+    return "retry";
+  } catch {
+    return "retry";
+  }
+}
+
+/** "not_found" means Command Center never saved it, so the saved body still has to be forwarded. */
+export async function enquiryReceipt(portalKey: string, requestId: string): Promise<"found" | "not_found" | "unknown"> {
+  try {
+    const response = await post("/enquiry-status", JSON.stringify({ portalKey, requestId }));
+    const reply = (await response.json().catch(() => null)) as { enquiry?: unknown; error?: string } | null;
+    if (response.ok && reply?.enquiry) return "found";
+    return response.status === 404 && reply?.error === "Enquiry not found" ? "not_found" : "unknown";
+  } catch {
+    return "unknown";
+  }
+}
+```
+
+## 3. Delivery receipts (Dare to Law only — it receives the provider callbacks)
+Command Center has never received a delivery receipt, so no send from any portal can be proven
+delivered. In the existing callback route, after it authenticates and stores a callback, call
+relayReceipts with the parsed body. Keep the callback address and its authentication unchanged.
+
+```ts
+// src/lib/wa-receipt-relay.server.ts
+// Shared-callback receipt relay for the portal that receives Emovur callbacks (fleet v121).
+// Sends message ids and states only: no phone numbers, text or keys.
+import { createHmac } from "node:crypto";
+
+const URL_ = "https://command.innovexsis.com/api/public/portal/wa-receipts";
+const STATES = ["sent", "delivered", "read", "failed"];
+
+type Status = { id?: string; status?: string; timestamp?: string | number; errors?: Array<{ code?: string | number }> };
+type Callback = { statuses?: Status[]; entry?: Array<{ changes?: Array<{ value?: { statuses?: Status[] } }> }> };
+
+export function receiptsFromCallback(payload: unknown) {
+  const body = (payload ?? {}) as Callback;
+  const statuses = [
+    ...(body.statuses ?? []),
+    ...(body.entry ?? []).flatMap((entry) => (entry.changes ?? []).flatMap((change) => change.value?.statuses ?? [])),
+  ];
+  return statuses.flatMap((s) => {
+    const seconds = Number(s.timestamp);
+    if (!s.id || !s.status || !STATES.includes(s.status) || !Number.isFinite(seconds) || seconds <= 0) return [];
+    const code = s.errors?.[0]?.code;
+    return [{
+      event_id: `${s.id}:${s.status}`,
+      provider_message_id: s.id,
+      state: s.status,
+      provider_ts: new Date(seconds * 1000).toISOString(),
+      error_code: code === undefined ? null : String(code),
+    }];
+  });
+}
+
+/** Call after the callback is stored. "retry" keeps it queued; receipts are de-duplicated. */
+export async function relayReceipts(payload: unknown, portalKey = "daretolaw"): Promise<"none" | "stored" | "retry" | "refused"> {
+  const all = receiptsFromCallback(payload);
+  if (!all.length) return "none";
+  const secret = process.env["MASTER_SYNC_SECRET"];
+  if (!secret) return "refused";
+  for (let at = 0; at < all.length; at += 100) {
+    const body = JSON.stringify({ portal_key: portalKey, signed_at: new Date().toISOString(), receipts: all.slice(at, at + 100) });
+    try {
+      const response = await fetch(URL_, {
+        method: "POST",
+        body,
+        signal: AbortSignal.timeout(10_000),
+        headers: { "Content-Type": "application/json", "X-Sync-Signature": createHmac("sha256", secret).update(body).digest("hex") },
+      });
+      if (!response.ok) return response.status >= 500 ? "retry" : "refused";
+    } catch {
+      return "retry";
+    }
+  }
+  return "stored";
+}
+```
+
+## 4. Proof
+Your signed ack states: no direct provider send remains (or names the files left), the number of
+saved enquiries forwarded, and, for Dare to Law, one real delivered or read receipt stored.
+
+## Carried forward from v120
 # MASTER PATCH v120 — AMD full review, Lovable for hosting only, investor enquiries (TOPMOST)
 
 Signed delivery of this file is not installation. Read it, apply it, republish and send the signed ack with live proof.
