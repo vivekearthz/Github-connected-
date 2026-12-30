@@ -1,3 +1,4 @@
+import { safeAttachmentName } from "./safe-attachment-name";
 // GovSchemeOS autofill runner — deploy to any Node host with a display.
 // Modes:
 //   - "recorder"  : uses pre-recorded field_map_json from form_field_mappings.
@@ -961,7 +962,7 @@ async function processJob(job: ClaimResp) {
       if (!res.ok) continue;
       const dir = join(tmpdir(), "govschemeos");
       await mkdir(dir, { recursive: true });
-      const path = join(dir, `${randomUUID()}-${doc.file_name}`);
+      const path = join(dir, `${randomUUID()}-${safeAttachmentName(doc.file_name)}`);
       await writeFile(path, Buffer.from(await res.arrayBuffer()));
       try {
         await page.setInputFiles(item.selector, path);
@@ -1392,7 +1393,7 @@ async function processJobApplication(job: JobClaimResp) {
         if (!res.ok) continue;
         const dir = join(tmpdir(), "govschemeos-jobs");
         await mkdir(dir, { recursive: true });
-        const path = join(dir, `${randomUUID()}-${doc.file_name}`);
+        const path = join(dir, `${randomUUID()}-${safeAttachmentName(doc.file_name)}`);
         await writeFile(path, Buffer.from(await res.arrayBuffer()));
         try {
           await page.setInputFiles(f.selector, path);
