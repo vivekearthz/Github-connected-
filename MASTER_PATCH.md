@@ -5440,3 +5440,6 @@ journeys and visual summary, run mobile performance/accessibility measurements,
 publish, and report changed files, scores, screenshots, live URL and limitations.
 Then send the signed v84 applied_version acknowledgement and fresh same-host live
 proof. Pending agents, missing acknowledgements or unverified publication stay open.
+
+
+<!-- applied-by: MARTECH master | version: v121 | reason: loopback-self-heal | at: 2026-12-28T17:30:21.071Z -->
